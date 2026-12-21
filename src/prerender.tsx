@@ -18,7 +18,10 @@ function render(route: Route) {
 
 /** Every page of the site, with the file the host serves it from. Rendered one at a time, as each is asked for. */
 export function* pages() {
-  for (const path of paths) yield { file: path === HOME_PATH ? "index.html" : `${path.slice(1)}.html`, ...render(matchPath(path)) }
+  for (const path of paths) {
+    const file = path === HOME_PATH ? "index.html" : `${path.slice(1)}/index.html`
+    yield { file, ...render(matchPath(path)) }
+  }
   yield { file: "404.html", ...render({ page: "notFound" }) }
 }
 
@@ -28,3 +31,5 @@ export const sitemap = () =>
 ${indexed.map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>`).join("\n")}
 </urlset>
 `
+
+export const robots = `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`

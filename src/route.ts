@@ -6,14 +6,17 @@ export const LIBRARY_ROUTE = "lessons"
 export const HOME_PATH = "/"
 
 /** The source on GitHub, where lessons are fixed and added. */
-export const REPO_URL = "https://github.com/joesabbagh1/kubelearn"
+export const REPO_URL = "https://github.com/eastLaugh/kubelearn"
 export const LIBRARY_PATH = `/${LIBRARY_ROUTE}`
 export const lessonPath = (id: string, part?: number | "summary") => `/${id}${part === undefined ? "" : `/${part}`}`
 
 // Links shared before the switch to paths look like /#/deploy-an-app/5; they still open the same page.
 const legacy = () => (window.location.hash.startsWith("#/") ? window.location.hash.slice(1) : null)
 
-export const hasLegacyHash = () => legacy() !== null
+// Routes are relative to the site root. GitHub Pages serves a project under /<repository>/.
+const base = import.meta.env.BASE_URL
+export const publicPath = (path: string) => base + path.slice(1)
+export const isCurrentPath = (path: string) => window.location.pathname === publicPath(path) && legacy() === null
 
 /** A page of the site. A lesson's `step` is -1 on its overview and its last step on its summary. */
 export type Route =
@@ -48,12 +51,16 @@ export function pathOf(route: Route): string | null {
 }
 
 /** The page in the address bar, from /deploy-an-app/5 or an old #/deploy-an-app/5. */
-export const readLocation = (): Route => matchPath(legacy() ?? window.location.pathname)
+export function readLocation(): Route {
+  const { pathname } = window.location
+  const path = pathname.startsWith(base) ? pathname.slice(base.length) : pathname
+  return matchPath(legacy() ?? path)
+}
 
 /** Moves to a page without reloading, adding it to the history and starting at its top like a normal link would. */
 export function navigate(to: string) {
-  if (window.location.pathname === to && !hasLegacyHash()) return
-  window.history.pushState(null, "", to)
+  if (isCurrentPath(to)) return
+  window.history.pushState(null, "", publicPath(to))
   window.dispatchEvent(new PopStateEvent("popstate"))
   window.scrollTo(0, 0)
 }

@@ -42,25 +42,25 @@ function Summary() {
 
   return (
     <>
-      <div className="kicker ok">Lesson complete</div>
+      <div className="kicker ok">本课完成</div>
       <h1 className="display">{lesson.summary ? sentence(lesson.summary.title) : lesson.title}</h1>
       <p className="sub">{lesson.title}</p>
       {lesson.summary && <Prose text={lesson.summary.body} />}
       <dl className="stats">
-        <div><dt>events</dt><dd>{s.events}</dd></div>
-        <div><dt>API calls</dt><dd>{s.apiCalls}</dd></div>
-        <div><dt>packets</dt><dd>{s.packets}</dd></div>
-        <div><dt>elapsed</dt><dd>{seconds(s.duration)}</dd></div>
+        <div><dt>事件数</dt><dd>{s.events}</dd></div>
+        <div><dt>API 调用</dt><dd>{s.apiCalls}</dd></div>
+        <div><dt>数据包</dt><dd>{s.packets}</dd></div>
+        <div><dt>总耗时</dt><dd>{seconds(s.duration)}</dd></div>
       </dl>
       <Facts facts={lesson.summary?.facts ?? []} />
       <div className="actions">
         <Button className="btn" onClick={togglePlay}>
           <Icon name="replay" size={13} />
-          Replay
+          重新播放
         </Button>
         {next !== lesson && (
           <Button className="btn primary" onClick={() => openLesson(next.id)}>
-            Next lesson
+            {lesson.lang === "zh-CN" && next.lang !== "zh-CN" ? "下一课（英文）" : "下一课"}
             <Icon name="right" size={13} />
           </Button>
         )}
@@ -77,9 +77,9 @@ function Steps() {
   const current = step >= 0 && !finished ? String(step) : null
 
   return (
-    <nav className="toc" aria-label="Lesson steps">
+    <nav className="toc" aria-label="课程步骤">
       <Listbox
-        aria-label="Steps"
+        aria-label="步骤"
         className="toc-list"
         value={current}
         onValueChange={(v) => typeof v === "string" && goToStep(Number(v))}
@@ -106,7 +106,7 @@ function Transcript() {
   return (
     <details className="transcript">
       {/* Space opens it, rather than reaching the Play shortcut */}
-      <summary onKeyDown={(e) => e.key === " " && e.stopPropagation()}>Read the whole lesson as text</summary>
+      <summary onKeyDown={(e) => e.key === " " && e.stopPropagation()}>阅读本课全文</summary>
       {lesson.steps.map((step, i) => (
         <section key={String(i)}>
           <h2>{i + 1}. {sentence(step.title)}</h2>
@@ -118,12 +118,12 @@ function Transcript() {
       ))}
       {lesson.summary && (
         <section>
-          <h2>Summary</h2>
+          <h2>小结</h2>
           <Prose text={lesson.summary.body} />
         </section>
       )}
       <p>
-        Next lesson: <Link to={lessonPath(next.id)}>{next.title}</Link>
+        下一课 <Link lang={next.lang ?? "en"} to={lessonPath(next.id)}>{next.title}</Link>
       </p>
     </details>
   )
@@ -144,20 +144,20 @@ export function Details() {
   }, [lesson.id])
 
   return (
-    <aside ref={storyRef} className="story" aria-label="Details">
+    <aside ref={storyRef} className="story" aria-label="课程讲解">
       <div className="story-body" aria-live="polite">
         {finished ? (
           <Summary />
         ) : current ? (
           <div key={step} className="fade">
             <div className="kicker-row">
-              <span className="kicker">Step {step + 1} of {lesson.steps.length}</span>
+              <span className="kicker">第 {step + 1} 步，共 {lesson.steps.length} 步</span>
               <span className="dots" aria-hidden="true">
                 {lesson.steps.map((_, i) => <i key={String(i)} data-on={i <= step || undefined} />)}
               </span>
               <Button className="link-btn" onClick={() => goToStep(-1)}>
                 <Icon name="back" size={12} />
-                Overview
+                概览
               </Button>
             </div>
             <h1 className="display">{sentence(current.title)}</h1>
@@ -174,7 +174,7 @@ export function Details() {
             <Facts facts={lesson.overview.facts} />
             <Button className="btn primary start" onClick={togglePlay}>
               <Icon name="play" size={12} />
-              Play {lesson.steps.length} steps
+              播放全部 {lesson.steps.length} 步
             </Button>
           </>
         )}

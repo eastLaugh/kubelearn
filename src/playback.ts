@@ -47,15 +47,12 @@ export function travelTime(e: ClusterEvent) {
   return e.path[0] === e.path[1] ? 750 : packetTime(e.path[0], e.path[1])
 }
 
-const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
-
-/** How long each word of a caption holds playback. */
-const CAPTION_PER_WORD_MS = 400
-/** No caption rests less than this, however short it is. */
-const CAPTION_MIN_MS = 1500
-
-/** How long a caption of this text holds playback, at 1× speed: 0.4 s a word, at least 1.5 s. */
-const captionTime = (text: string) => Math.max(CAPTION_MIN_MS, words(text) * CAPTION_PER_WORD_MS)
+/** Allow 0.2 s per Chinese character and 0.4 s per technical term, at least 1.5 s at 1×. */
+function captionTime(text: string) {
+  const han = text.match(/\p{Script=Han}/gu)?.length ?? 0
+  const terms = text.split(/[\s\p{Script=Han}，。！？、（）「」]+/u).filter(Boolean).length
+  return Math.max(1500, han * 200 + terms * 400)
+}
 
 /** How long playback rests after an event lands, so its caption can be read, at 1× speed. */
 export const eventReadTime = (e: ClusterEvent) => captionTime(e.says ?? e.title)

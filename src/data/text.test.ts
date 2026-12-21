@@ -16,6 +16,7 @@ test("titles in capitals become sentence case, keeping acronyms and kinds", () =
 
 test("titles already in mixed case are left alone", () => {
   expect(sentence("Deploy an app")).toBe("Deploy an app")
+  expect(sentence("提交 PATCH 请求")).toBe("提交 PATCH 请求")
 })
 
 test("decoder titles keep protocol and kind spellings", () => {

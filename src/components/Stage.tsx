@@ -14,7 +14,7 @@ import { useExploreCamera } from "../scene/camera"
 import { carryTime, DEPTH, opensIn } from "../scene/transition"
 import { actorById, actorsAt, CABLES, expand, floorCorners, floorFor, floorMatrix, frame, groundRoute, GROUPS, JOINTS, LEVEL_NAME, levelPath, NODES, ownRoute, RESOURCE_LINKS, screenRoute, toScreen, workloadNodes, WORLD, type Actor, type Box, type Cable, type Floor as FloorShape, type Group } from "../scene/world"
 import { useApp, useLesson, type Flight, type StageView } from "../store"
-import { sentence } from "../data/text"
+import { participant, sentence } from "../data/text"
 import { Icon } from "./Icon"
 import { Transport } from "./Transport"
 
@@ -221,7 +221,7 @@ function ActorNode({ actor, opens, joins, focused, dimmed, slots, onHover }: {
   const [anchorX, anchorY, anchor] = actor.label
   const interactive = !!opens
   const open = () => opens && drill(opens)
-  const hint = " Click to look inside."
+  const hint = "点击查看内部结构。"
   const described = opens && !actor.about.endsWith(hint) ? { ...actor, about: actor.about + hint } : actor
   // a new node with nothing on it yet: its VM is up, but no system Pods have made it Ready
   const booting = joins && slots?.length === 0
@@ -236,7 +236,7 @@ function ActorNode({ actor, opens, joins, focused, dimmed, slots, onHover }: {
       data-interactive={interactive || undefined}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `Look inside ${actor.name}` : undefined}
+      aria-label={interactive ? `查看 ${actor.name} 内部` : undefined}
       onClick={interactive ? open : undefined}
       onKeyDown={interactive ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open()) : undefined}
       onPointerEnter={() => onHover(described)}
@@ -247,7 +247,7 @@ function ActorNode({ actor, opens, joins, focused, dimmed, slots, onHover }: {
       <g className="art" transform={`translate(${actor.pos[0]} ${actor.pos[1]})`} dangerouslySetInnerHTML={{ __html: art }} />
       <g className="alabel" transform={`translate(${actor.pos[0] + anchorX} ${actor.pos[1] + anchorY})`} textAnchor={anchor}>
         <text className="n">{actor.name}</text>
-        <text className="ip" y="16">{booting ? "booting · not Ready yet" : actor.sub}</text>
+        <text className="ip" y="16">{booting ? "启动中 · 尚未就绪" : actor.sub}</text>
       </g>
     </g>
   )
@@ -426,7 +426,7 @@ function ClusterScene() {
         preserveAspectRatio="xMidYMid meet"
         role="group"
         tabIndex={0}
-        aria-label={`Diagram: ${LEVEL_NAME[scene.level].toLowerCase()}. Drag to move, scroll to zoom.`}
+        aria-label={`${LEVEL_NAME[scene.level]}示意图。拖动平移，滚动缩放。`}
         {...cam.svgProps}
       >
         <g key={scene.level} className="camera" data-dive={scene.dive || undefined} data-manual={cam.manual || undefined} data-surface={transit?.phase === "surface" || undefined} style={camera}>
@@ -486,14 +486,14 @@ function ClusterScene() {
         </g>
       </svg>
       <div className="zoom-ui">
-        <Button className="ibtn" onClick={() => cam.zoomBy(1.4)} aria-label="Zoom in" title="Zoom in (+)">
+        <Button className="ibtn" onClick={() => cam.zoomBy(1.4)} aria-label="放大" title="放大 (+)">
           <Icon name="plus" size={14} />
         </Button>
-        <Button className="ibtn" onClick={() => cam.zoomBy(1 / 1.4)} aria-label="Zoom out" title="Zoom out (−)">
+        <Button className="ibtn" onClick={() => cam.zoomBy(1 / 1.4)} aria-label="缩小" title="缩小 (−)">
           <Icon name="minus" size={14} />
         </Button>
         {cam.manual && (
-          <Button className="ibtn" onClick={cam.reset} aria-label="Reset view" title="Reset view">
+          <Button className="ibtn" onClick={cam.reset} aria-label="重置视图" title="重置视图">
             <Icon name="recenter" size={14} />
           </Button>
         )}
@@ -531,7 +531,7 @@ function Narration({ hover }: { hover: Described | null }) {
     key = `intro-${step}`
     body = (
       <>
-        <b className="step-tag">Step {step + 1}</b>
+        <b className="step-tag">第 {step + 1} 步</b>
         <span><strong>{sentence(s.title)}</strong></span>
       </>
     )
@@ -546,13 +546,13 @@ function Narration({ hover }: { hover: Described | null }) {
             useApp.getState().selectEvent(event.id)
             useApp.getState().setFlowOpen(true)
           }}
-          aria-label={`Event ${event.index + 1}: show it decoded`}
-          title="Show it decoded (E)"
+          aria-label={`查看事件 ${event.index + 1} 的解析`}
+          title="查看事件解析 (E)"
         >
           {event.index + 1}
         </Button>
         <span>
-          <em>{event.src} → {event.dst}</em>
+          <em>{participant(event.src)} → {participant(event.dst)}</em>
           {event.says ?? sentence(event.title)}
         </span>
       </>
@@ -564,7 +564,7 @@ function Narration({ hover }: { hover: Described | null }) {
       <div key={key} className="caption-in">
         {body}
         {!hover && body && !finished && !flight && !transit && (
-          <Button className="caption-next" onClick={next} aria-label="Next" title="Next (N)">
+          <Button className="caption-next" onClick={next} aria-label="继续播放" title="继续播放 (N)">
             <Icon name="right" size={16} />
           </Button>
         )}
@@ -582,7 +582,7 @@ function Breadcrumb() {
   if (path.length < 2 && !override) return null
 
   return (
-    <nav className="zoom-crumbs" aria-label="Zoom level">
+    <nav className="zoom-crumbs" aria-label="当前层级">
       {path.map((level, i) => (
         <span key={level} className="zoom-crumb">
           {i > 0 && <span className="sep" aria-hidden="true">/</span>}
@@ -596,7 +596,7 @@ function Breadcrumb() {
       {override && (
         <Button className="btn sm follow" onClick={() => drill(null)}>
           <Icon name="replay" size={12} />
-          Follow lesson
+          跟随课程
         </Button>
       )}
     </nav>
@@ -608,7 +608,7 @@ export function Stage() {
   const setView = useApp((s) => s.setStageView)
 
   return (
-    <section className="stage" id="stage" aria-label="Diagram" tabIndex={-1}>
+    <section className="stage" id="stage" aria-label="示意图" tabIndex={-1}>
       <div className="canvas">
         {view === "cluster" ? (
           <ClusterScene />
@@ -618,15 +618,15 @@ export function Stage() {
           </Suspense>
         )}
         <div className="stage-tools">
-          <SegmentedControl aria-label="Diagram view" className="seg" value={view} onValueChange={(v) => v && setView(v as StageView)}>
+          <SegmentedControl aria-label="示意图视图" className="seg" value={view} onValueChange={(v) => v && setView(v as StageView)}>
             <SegmentedControlIndicator className="seg-indicator" />
             <SegmentedControlItem value="cluster">
               <Icon name="layers" size={14} />
-              Cluster
+              集群图
             </SegmentedControlItem>
             <SegmentedControlItem value="sequence">
               <Icon name="sequence" size={14} />
-              Sequence
+              时序图
             </SegmentedControlItem>
           </SegmentedControl>
           {view === "cluster" && <Breadcrumb />}

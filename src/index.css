@@ -4,8 +4,8 @@
 
 /* ── tokens ─────────────────────────────────────────────── */
 :root {
-  --sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
   --font: var(--mono);
   --header-h: 52px;
   --story-w: 360px;
@@ -298,7 +298,7 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .caption b { color: var(--accent-text); white-space: nowrap; font-weight: 600; }
 .caption .step-tag { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--accent-text); background: var(--accent-soft); padding: 1px 7px; border-radius: 4px; margin-top: 1px; }
 .caption strong { color: var(--text); font-weight: 600; }
-.caption span { color: var(--text); }
+.caption span { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .caption[data-kind="hover"] span { color: var(--dim); }
 .caption em { display: block; font-style: normal; font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
 .caption .badge { margin-top: 2px; }
@@ -322,10 +322,10 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .kicker-row .link-btn { margin-left: auto; margin-right: -6px; }
 .display { font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.22; margin-top: 8px; overflow-wrap: anywhere; }
 .sub { color: var(--dim); font-size: 14.5px; margin: 4px 0 16px; }
-.body { line-height: 1.7; font-size: 14px; }
+.body { line-height: 1.8; font-size: 14px; overflow-wrap: anywhere; }
 .facts { margin-top: 18px; }
 .facts div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.facts dt { color: var(--faint); font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding-top: 3px; }
+.facts dt { color: var(--faint); font-family: var(--mono); font-size: 12px; font-weight: 600; padding-top: 1px; overflow-wrap: anywhere; }
 .facts dd { font-family: var(--mono); font-size: 12.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .start { margin-top: 22px; width: 100%; height: 40px; font-size: 13.5px; }
 .fade { animation: fade .3s ease-out; }
@@ -482,7 +482,7 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .home { flex: 1; min-height: 0; overflow-y: auto; }
 .hero { max-width: 1200px; margin: 0 auto; padding: 48px 24px 32px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: center; }
 .hero-kicker { font-family: var(--mono); font-size: 12px; color: var(--dim); }
-.hero-title { margin-top: 12px; font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+.hero-title { margin-top: 12px; font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
 .hero-title:focus { outline: none; }
 .hero-lead { margin-top: 16px; max-width: 52ch; font-size: 16px; line-height: 1.6; color: var(--dim); text-wrap: pretty; }
 .hero-lead code { color: var(--text); }
@@ -519,6 +519,9 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .home-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px 64px; }
 .home-section { padding-top: 40px; margin-top: 40px; border-top: 1px solid var(--line); }
 .home-h2 { font-size: 20px; font-weight: 500; letter-spacing: -.01em; margin-bottom: 16px; text-wrap: balance; }
+.translated { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 36px; }
+.translated .lesson-row { text-decoration: none; }
+.translated .lesson-row:hover { background: var(--panel); }
 .how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .how-n { font-family: var(--mono); font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .how h3 { margin-top: 8px; font-size: 15px; font-weight: 500; }

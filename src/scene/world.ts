@@ -75,53 +75,53 @@ export const floorMatrix = (level: Level, at: Point) => {
 
 const CLUSTER: Def[] = [
   {
-    id: "resolver", level: "cluster", g: [80, 55], foot: [18, 18], name: "DNS resolver", sub: "198.51.100.53",
-    about: "A public DNS server outside the cluster. It turns shop.example.com into an IP address.",
+    id: "resolver", level: "cluster", g: [80, 55], foot: [18, 18], name: "DNS 解析器", sub: "198.51.100.53",
+    about: "集群外的公共 DNS 服务器，负责把 shop.example.com 解析成 IP 地址。",
     label: below(42), box: [-80, -60, 80, 80], art: memo(rack(S * 0.85, "DNS")),
   },
   {
-    id: "visitor", level: "cluster", g: [80, 31], foot: [23, 28], name: "Visitor", sub: "198.51.100.7",
-    about: "Someone on the internet opening your shop in a browser.",
+    id: "visitor", level: "cluster", g: [80, 31], foot: [23, 28], name: "访客", sub: "198.51.100.7",
+    about: "通过浏览器访问商店网站的互联网用户。",
     label: below(46), box: [-80, -75, 80, 85], art: memo(laptop(S, "browser")),
   },
   {
-    id: "lb", level: "cluster", g: [80, -8], foot: [28, 28], name: "Load balancer", sub: "203.0.113.50",
-    about: "A cloud load balancer created by a Service of type LoadBalancer. It forwards traffic to a NodePort on healthy nodes.",
+    id: "lb", level: "cluster", g: [80, -8], foot: [28, 28], name: "负载均衡器", sub: "203.0.113.50",
+    about: "由 LoadBalancer 类型的 Service 申请的云负载均衡器。这里它把流量转发到健康节点的 NodePort。",
     label: below(50), box: [-80, -55, 80, 90], art: memo(loadBalancer(S)),
   },
   {
-    id: "you", level: "cluster", g: [0, 50], foot: [23, 28], name: "You · kubectl", sub: "192.168.1.10",
-    about: "Your laptop. kubectl only ever talks to the API server, using the address and certificate in your kubeconfig.",
+    id: "you", level: "cluster", g: [0, 50], foot: [23, 28], name: "你的电脑 · kubectl", sub: "192.168.1.10",
+    about: "kubectl 使用 kubeconfig 中的地址和凭证，与集群的 API 服务器通信。",
     label: below(46), box: [-80, -75, 80, 85], art: memo(laptop(S)),
   },
   {
-    id: "sched", level: "cluster", g: [-28, 0], foot: [20, 20], name: "Scheduler", sub: "10.0.0.10:10259",
-    about: "Watches the API server for Pods with no node, picks the best node for each, and writes the choice back.",
+    id: "sched", level: "cluster", g: [-28, 0], foot: [20, 20], name: "调度器", sub: "10.0.0.10:10259",
+    about: "通过 API 服务器监听未分配节点的 Pod，为每个 Pod 选择合适的节点并写回结果。",
     label: below(38), box: [-80, -50, 60, 70], art: memo(scheduler(S)),
   },
   {
-    id: "kcm", level: "cluster", g: [-28, -24], foot: [20, 20], name: "Controller manager", sub: "10.0.0.10:10257",
-    about: "Runs the built-in controllers: Deployment, ReplicaSet, Job, node lifecycle and more. Each one watches the API server and works to make reality match what was asked for.",
+    id: "kcm", level: "cluster", g: [-28, -24], foot: [20, 20], name: "控制器管理器", sub: "10.0.0.10:10257",
+    about: "运行 Deployment、ReplicaSet、Job 和节点生命周期等内置控制器。各控制器监听 API 服务器，逐步让实际状态符合期望状态。",
     label: [0, -62, "middle"], box: [-90, -85, 90, 40], art: memo(controllerManager(S)),
   },
   {
     id: "etcd", level: "cluster", g: [0, -24], foot: [21, 21], name: "etcd", sub: "10.0.0.10:2379",
-    about: "The cluster's database: a key-value store that only the API server talks to.",
+    about: "保存集群状态的键值数据库。图中只有 API 服务器直接读写 etcd。",
     label: [34, -14, "start"], box: [-40, -60, 160, 30], art: memo(etcd(S)),
   },
   {
-    id: "api", level: "cluster", g: [0, 0], foot: [23, 23], name: "API server", sub: "10.0.0.10:6443",
-    about: "The front door to the cluster. Every other component reads and writes cluster state through it, and only it talks to etcd.",
+    id: "api", level: "cluster", g: [0, 0], foot: [23, 23], name: "API 服务器", sub: "10.0.0.10:6443",
+    about: "集群的访问入口。其他组件通过它读写集群状态，由它与 etcd 通信。",
     label: below(48), box: [-80, -70, 80, 80], art: memo(apiServer(S)),
   },
   {
     id: "node1", level: "cluster", g: [36, 10], foot: [37, 37], name: "node-1", sub: "10.0.1.11 · Pods 10.244.1.0/24", opens: "node1",
-    about: "A worker node: a machine that runs Pods. Click to look inside.",
+    about: "运行 Pod 的工作节点。点击查看内部结构。",
     label: below(58), box: [-90, -60, 90, 95], art: (slots) => workerNode(S, slots),
   },
   {
     id: "node2", level: "cluster", g: [36, -26], foot: [37, 37], name: "node-2", sub: "10.0.1.12 · Pods 10.244.2.0/24", opens: "node2",
-    about: "A worker node: a machine that runs Pods. Click to look inside.",
+    about: "运行 Pod 的工作节点。点击查看内部结构。",
     label: [76, -2, "start"], box: [-90, -60, 250, 60], art: (slots) => workerNode(S, slots),
   },
   {
@@ -141,7 +141,7 @@ const CLUSTER: Def[] = [
   },
   {
     id: "git", level: "cluster", g: [84, -8], foot: [18, 18], name: "GitHub", sub: "kubelearn/demo-config",
-    about: "The Git repository that holds the manifests. It is the source of truth Argo CD syncs the cluster to, and it lives outside the cluster.",
+    about: "存放应用清单的 Git 仓库，位于集群外。Argo CD 以这里的配置为准，将变更同步到集群。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GIT")),
   },
   {
@@ -165,8 +165,8 @@ const CLUSTER: Def[] = [
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "SIG")),
   },
   {
-    id: "charts", level: "cluster", g: [-40, 50], foot: [18, 18], name: "Chart registry", sub: "registry.example.com · OCI",
-    about: "An OCI registry, the same kind that holds container images. Here it holds Helm charts: each version a small tar.gz of templates and default values.",
+    id: "charts", level: "cluster", g: [-40, 50], foot: [18, 18], name: "Chart 仓库", sub: "registry.example.com · OCI",
+    about: "这种 OCI 仓库也能存放容器镜像。这里存放 Helm Chart，每个版本都是包含模板和默认值的 tar.gz 压缩包。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "OCI")),
   },
   {
@@ -216,48 +216,48 @@ function nodeActors(n: NodeInfo): Def[] {
   const L = n.level
   return [
     {
-      id: id("api"), level: L, g: [-90, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
-      about: "The way out to the control plane. The kubelet watches it for Pods and reports their status back.",
+      id: id("api"), level: L, g: [-90, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
+      about: "节点与控制平面的通信入口。kubelet 通过它监听分配给本节点的 Pod，并上报运行状态。",
       label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
     },
     {
-      id: id("kubelet"), level: L, g: [-24, -44], foot: [21, 16], name: "kubelet", sub: "the node agent",
-      about: "Runs on every node. It watches for Pods assigned here and makes them real through the container runtime.",
+      id: id("kubelet"), level: L, g: [-24, -44], foot: [21, 16], name: "kubelet", sub: "节点代理",
+      about: "每个工作节点都运行 kubelet。它监听分配给本节点的 Pod，并调用容器运行时启动容器。",
       label: below(36), box: [-70, -50, 70, 60], art: memo(chip(S, 9, 7, 3, "kubelet")),
     },
     {
-      id: id("containerd"), level: L, g: [16, -44], foot: [25, 16], name: "containerd", sub: "container runtime · CRI",
-      about: "Pulls images and starts containers when the kubelet asks over the CRI gRPC API. Calls the CNI plugin to wire up networking.",
+      id: id("containerd"), level: L, g: [16, -44], foot: [25, 16], name: "containerd", sub: "容器运行时 · CRI",
+      about: "kubelet 通过 CRI 的 gRPC 接口请求 containerd 拉取镜像、启动容器。containerd 调用 CNI 插件配置网络。",
       label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 11, 7, 3, "containerd")),
     },
     {
-      id: id("eth0"), level: L, g: [-60, 8], foot: [14, 12], name: "eth0", sub: `${n.ip} · the node's NIC`,
-      about: "The node's real network card. Everything from outside the node arrives here.",
+      id: id("eth0"), level: L, g: [-60, 8], foot: [14, 12], name: "eth0", sub: `${n.ip} · 节点网卡`,
+      about: "节点的网卡。这个示例中，从节点外部发来的包都从这里进入。",
       label: below(30), box: [-80, -40, 80, 55], art: memo(chip(S, 6, 5, 1.6, "eth0")),
     },
     {
-      id: id("iptables"), level: L, g: [-24, 8], foot: [21, 14], name: "iptables", sub: "rules written by kube-proxy",
-      about: "Linux packet-filter rules. kube-proxy writes them; the kernel applies them to every packet, rewriting Service addresses to Pod addresses.",
+      id: id("iptables"), level: L, g: [-24, 8], foot: [21, 14], name: "iptables", sub: "由 kube-proxy 写入规则",
+      about: "kube-proxy 预先写好 Linux 网络规则。内核按规则处理数据包，把服务地址改写为后端 Pod 的地址。",
       label: below(34), box: [-80, -45, 80, 60], art: memo(chip(S, 9, 6, 2.2, "iptables")),
     },
     {
-      id: id("flannel"), level: L, g: [-24, 48], foot: [21, 14], name: "flannel.1", sub: `VXLAN device · ${n.flannelIp}`,
-      about: "A virtual device from the flannel CNI plugin. It wraps packets for other nodes' Pods in UDP and unwraps the ones that arrive.",
+      id: id("flannel"), level: L, g: [-24, 48], foot: [21, 14], name: "flannel.1", sub: `VXLAN 设备 · ${n.flannelIp}`,
+      about: "flannel 创建的虚拟网络设备。跨节点发送时，它把数据包封装进 UDP 包，收到包时再解封装。",
       label: below(34), box: [-80, -45, 80, 60], art: memo(chip(S, 9, 6, 2.2, "flannel.1")),
     },
     {
-      id: id("cni0"), level: L, g: [16, 8], foot: [35, 12], name: "cni0", sub: `bridge · ${n.podCidrGateway}`,
-      about: "A Linux bridge, a virtual switch. Every Pod on this node is plugged into it through a veth pair.",
-      label: below(30), box: [-90, -40, 90, 55], art: memo(chip(S, 15, 5, 1.4, "cni0 bridge")),
+      id: id("cni0"), level: L, g: [16, 8], foot: [35, 12], name: "cni0", sub: `网桥 · ${n.podCidrGateway}`,
+      about: "Linux 网桥相当于虚拟交换机。本例中每个 Pod 都通过一对 veth 接口接到它上面。",
+      label: below(30), box: [-90, -40, 90, 55], art: memo(chip(S, 15, 5, 1.4, "cni0")),
     },
     {
       id: id("podA"), level: L, g: [52, -20], foot: [20, 20], name: n.podA[0], sub: n.podA[1], opens: n.level === "node2" ? "pod" : undefined,
-      about: n.level === "node2" ? "A Pod with its own network namespace. Click to look inside." : "A Pod with its own network namespace and IP.",
+      about: n.level === "node2" ? "这个 Pod 有独立的网络命名空间。点击查看内部结构。" : "这个 Pod 有独立的网络命名空间和 IP 地址。",
       label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
     },
     {
       id: id("podB"), level: L, g: [52, 36], foot: [20, 20], name: n.podB[0], sub: n.podB[1],
-      about: "Another Pod on the same node, plugged into the same bridge.",
+      about: "同一节点上的另一个 Pod，也接入这座网桥。",
       label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
     },
   ]
@@ -265,23 +265,23 @@ function nodeActors(n: NodeInfo): Def[] {
 
 const POD: Def[] = [
   {
-    id: "p.veth", level: "pod", g: [-44, 24], foot: [16, 12], name: "veth3b1c", sub: "node side, on cni0",
-    about: "One end of a virtual cable. This end sits on the node's bridge; the other end is the Pod's eth0.",
+    id: "p.veth", level: "pod", g: [-44, 24], foot: [16, 12], name: "veth3b1c", sub: "节点端 · 接入 cni0",
+    about: "一对虚拟网络接口中的一端，接在节点的网桥上。另一端是 Pod 中的 eth0。",
     label: below(30), box: [-80, -40, 80, 55], art: memo(chip(S, 7, 5, 1.6, "veth")),
   },
   {
     id: "p.eth0", level: "pod", g: [0, 24], foot: [14, 12], name: "eth0", sub: "10.244.2.17",
-    about: "The Pod's only network interface, inside its own network namespace.",
+    about: "Pod 的网络命名空间中负责收发数据包的网卡。",
     label: below(30), box: [-80, -40, 80, 55], art: memo(chip(S, 6, 5, 1.6, "eth0", "hot")),
   },
   {
-    id: "p.pause", level: "pod", g: [0, -12], foot: [14, 14], name: "pause", sub: "holds the namespaces",
-    about: "A tiny container that does nothing but sleep. It owns the Pod's network namespace, so app containers can restart without losing the IP.",
+    id: "p.pause", level: "pod", g: [0, -12], foot: [14, 14], name: "pause", sub: "维持命名空间",
+    about: "这个小容器负责维持 Pod 的网络命名空间。即使应用容器重启，Pod 仍能保留原来的 IP。",
     label: below(36), box: [-70, -50, 70, 60], art: memo(chip(S, 6, 6, 3, "pause")),
   },
   {
-    id: "p.app", level: "pod", g: [40, -12], foot: [21, 18], name: "web", sub: "your app · :8080",
-    about: "Your container. It shares the network namespace with pause, so it sees eth0 and localhost as its own.",
+    id: "p.app", level: "pod", g: [40, -12], foot: [21, 18], name: "web", sub: "应用 · :8080",
+    about: "你的应用容器和 pause 共享网络命名空间，使用同一个 eth0 和 localhost。",
     label: below(40), box: [-80, -80, 80, 60], art: memo(chip(S, 9, 8, 6, "web :8080", "hot")),
   },
 ]
@@ -604,28 +604,28 @@ const VAULT: Def[] = [
 /** node-1 with Argo CD on it: the three Pods that do the work, the repository they read, and the API server they both serve and deploy to. */
 const ARGOCD: Def[] = [
   {
-    id: "ac.api", level: "argocd", g: [-96, -44], foot: [14, 14], name: "API server", sub: "10.0.0.10:6443",
-    about: "The cluster's API server. It holds the Application objects Argo CD watches, and it is also the cluster Argo CD deploys to.",
+    id: "ac.api", level: "argocd", g: [-96, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
+    about: "这个 Kubernetes API 服务器既提供 Argo CD 监听的 Application 对象，也接收 Argo CD 提交的资源清单。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
-    id: "ac.ctrl", level: "argocd", g: [-44, -44], foot: [23, 16], name: "application-controller", sub: "reconciles each Application",
-    about: "Argo CD's controller. For every Application it fetches the target state, reads the live state, compares the two and, when the policy says so, syncs.",
+    id: "ac.ctrl", level: "argocd", g: [-44, -44], foot: [23, 16], name: "application-controller", sub: "调谐每个 Application",
+    about: "Argo CD 的应用控制器。它逐个读取 Application 的期望状态和集群现状，比较差异，再按策略决定是否同步。",
     label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "controller", "hot")),
   },
   {
-    id: "ac.repo", level: "argocd", g: [4, -44], foot: [23, 16], name: "repo-server", sub: "fetches Git · renders manifests",
-    about: "The repository server. It keeps a local copy of the Git repository and turns what the Application points at into plain Kubernetes manifests.",
+    id: "ac.repo", level: "argocd", g: [4, -44], foot: [23, 16], name: "repo-server", sub: "拉取代码并生成清单",
+    about: "仓库服务在本地保留 Git 仓库的副本，读取 Application 指定的内容，生成标准的 Kubernetes 清单。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "repo-server")),
   },
   {
     id: "ac.git", level: "argocd", g: [56, -44], foot: [18, 18], name: "GitHub", sub: "kubelearn/demo-config",
-    about: "The Git repository. The repo server fetches from it, and it calls Argo CD's API server whenever main gets a new commit.",
+    about: "repo-server 从这里拉取代码。main 分支有新提交时，GitHub 通过 Webhook 通知 Argo CD 的 API 服务器。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GIT")),
   },
   {
-    id: "ac.server", level: "argocd", g: [-24, 4], foot: [23, 16], name: "argocd-server", sub: "UI · CLI · webhooks",
-    about: "The API server of Argo CD itself: what the web UI and the argocd command talk to, and what receives Git's webhooks. It never syncs anything; the controller does.",
+    id: "ac.server", level: "argocd", g: [-24, 4], foot: [23, 16], name: "argocd-server", sub: "网页、命令行和 Webhook",
+    about: "这是 Argo CD 自己的 API 服务器，为网页和 argocd 命令提供接口，也接收 GitHub 发来的 Webhook。同步由应用控制器负责。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "server")),
   },
 ]
@@ -823,9 +823,9 @@ const resource = (id: string, kind: ResourceKind, name: string, sub: string, abo
 const RESOURCES: Actor[] = [
   // workloads: a row behind the control plane, on the left
   resource("web-hpa", "hpa", "HPA web", "target 60% CPU", "The Horizontal Pod Autoscaler: reads Pod metrics, does one divide, and patches the Deployment's replica count.", [-66, 24]),
-  resource("web-app", "application", "Application web", "Synced · Healthy", "An Argo CD Application: which Git repository and path to read, which cluster and namespace to deploy into, and how to sync. The controller compares the two and writes what it found into the status.", [-66, 24]),
-  resource("web-deploy", "deployment", "Deployment web", "replicas 3", "The record you applied: desired state in etcd. It owns ReplicaSets, never Pods directly.", [-66, -12]),
-  resource("web-rs", "replicaset", "ReplicaSet …d8b4", "3 Pods", "Created by the Deployment for one Pod-template hash. It counts matching Pods and creates or deletes them until the count is right.", [-66, -54]),
+  resource("web-app", "application", "Application web", "Synced · Healthy", "Argo CD 的 Application 指定了 Git 仓库和路径、部署目标集群和命名空间，以及同步策略。控制器将比较结果写入它的状态。", [-66, 24]),
+  resource("web-deploy", "deployment", "Deployment web", "replicas 3", "你提交的 Deployment 描述了期望的部署状态，由 API 服务器写入 etcd。它直接管理 ReplicaSet，后者再管理 Pod。", [-66, -12]),
+  resource("web-rs", "replicaset", "ReplicaSet …d8b4", "3 Pods", "这个 ReplicaSet 对应一个 Pod 模板哈希。控制器统计符合条件的 Pod，多了就删除，少了就创建。", [-66, -54]),
   resource("web-pdb", "pdb", "PDB web-pdb", "minAvailable 2", "A PodDisruptionBudget: how many of web's Pods must stay healthy while someone evicts them on purpose. The API server checks it before every eviction.", [-98, -54]),
   resource("worker-so", "scaledobject", "ScaledObject worker", "0–10 · queue jobs", "A KEDA ScaledObject: which Deployment to scale, between which counts, and on what metric. KEDA turns it into an HPA and does the step to and from zero itself.", [-98, 24]),
   resource("worker-hpa", "hpa", "HPA keda-hpa-worker", "made by KEDA", "An ordinary Horizontal Pod Autoscaler that KEDA created and owns. It scales from 1 upwards on the queue's length.", [-66, 24]),
@@ -833,27 +833,27 @@ const RESOURCES: Actor[] = [
   resource("team-deploy", "deployment", "Deployment app", "team-a", "The team's app. Its Pod template is what admission checks, once for every Pod the ReplicaSet creates.", [-66, -12]),
   resource("team-rs", "replicaset", "ReplicaSet app-6d9f…", "team-a", "Creates the Deployment's Pods. When admission refuses one, the error lands here, as a FailedCreate event.", [-66, -54]),
   resource("team-rs2", "replicaset", "ReplicaSet app-58c7…", "team-a", "The ReplicaSet for the fixed Pod template.", [-98, -12]),
-  resource("web-rs2", "replicaset", "ReplicaSet …c9f6", "1 Pod", "The ReplicaSet for the new template hash. During a rollout it scales up while the old one scales down.", [-98, -12]),
-  resource("web-rs3", "replicaset", "ReplicaSet …e7a1", "1 Pod", "A third template, and a third ReplicaSet. Its Pods never become Ready, so the rollout stops here and the previous ReplicaSet keeps its three.", [-78, -96]),
+  resource("web-rs2", "replicaset", "ReplicaSet …c9f6", "1 Pod", "新模板对应的 ReplicaSet。滚动更新期间，新副本集逐渐扩容，旧副本集逐渐缩容。", [-98, -12]),
+  resource("web-rs3", "replicaset", "ReplicaSet …e7a1", "1 Pod", "第三个版本的模板对应第三个 ReplicaSet。新版本未通过检查，上一版的 3 个副本继续提供服务。", [-78, -96]),
   // traffic: in front of the nodes
   // Argo Rollouts: the Rollout that replaces web's Deployment, its canary Service and Ingress, and the analysis that gates it
-  resource("web-ro", "rollout", "Rollout web", "canary", "An Argo Rollouts custom resource: a Deployment's Pod template plus a list of canary steps. Its controller runs two ReplicaSets side by side and moves traffic between them.", [-66, -12]),
-  resource("web-at", "analysistemplate", "AnalysisTemplate success-rate", "Prometheus", "How to judge a canary: a Prometheus query, how often to run it, and what result counts as a pass.", [-4, -68], [0, -52, "middle"]),
-  resource("web-ar", "analysisrun", "AnalysisRun", "Running", "One run of the template, made by the Rollout's controller at an analysis step. Its measurements decide whether the Rollout goes on or aborts.", [28, -68]),
-  resource("web-canary-svc", "service", "Service web-canary", "canary", "The Service for the new version. The Rollout's controller points its selector at the canary ReplicaSet's Pods.", [36, 112]),
-  resource("shop-ing-canary", "ingress", "Ingress web-shop-canary", "weight 0", "Made by the Rollout's controller as a copy of Ingress shop, with ingress-nginx's canary annotations. Its weight is the share of requests sent to web-canary.", [4, 112]),
-  resource("web-svc", "service", "Service web", "10.96.120.15:80", "A stable virtual IP and DNS name. Its EndpointSlices list the Pod IPs that currently answer.", [44, 56]),
-  resource("shop-ing", "ingress", "Ingress shop", "shop.example.com", "Layer-7 routing rules: hosts and paths to Services, served by an ingress controller behind a load balancer.", [44, 84]),
+  resource("web-ro", "rollout", "Rollout web", "canary", "Argo Rollouts 的自定义资源，包含 Pod 模板和金丝雀发布步骤。它的控制器让两个 ReplicaSet 并行运行，逐步切换流量。", [-66, -12]),
+  resource("web-at", "analysistemplate", "AnalysisTemplate success-rate", "Prometheus", "金丝雀发布的评估标准，包括向 Prometheus 查询什么、多久查一次、什么结果算通过。", [-4, -68], [0, -52, "middle"]),
+  resource("web-ar", "analysisrun", "AnalysisRun", "Running", "Rollout 控制器在分析阶段根据模板创建的一次分析任务。测量结果决定发布继续还是中止。", [28, -68]),
+  resource("web-canary-svc", "service", "Service web-canary", "canary", "新版本使用的 Service。Rollout 控制器调整它的选择器，让它选中金丝雀副本集的 Pod。", [36, 112]),
+  resource("shop-ing-canary", "ingress", "Ingress web-shop-canary", "weight 0", "Rollout 控制器复制 Ingress shop 并加上 ingress-nginx 的金丝雀注解。权重决定请求转发到 web-canary 的概率。", [4, 112]),
+  resource("web-svc", "service", "Service web", "10.96.120.15:80", "Service 提供稳定的虚拟 IP 和 DNS 名称。相应的 EndpointSlice 记录后端 Pod 的地址和就绪状态。", [44, 56]),
+  resource("shop-ing", "ingress", "Ingress shop", "shop.example.com", "七层路由规则，把域名和路径映射到 Service。负载均衡器后面的 Ingress 控制器负责执行规则。", [44, 84]),
   // everything else: a row behind node-2, one lesson at a time
   resource("gpu-plugin-ds", "daemonset", "nvidia-device-plugin", "DaemonSet · gpu-operator", "Runs the device plugin on every node labelled as having an NVIDIA GPU, and on no other node.", [28, -68]),
   resource("falco-ds", "daemonset", "DaemonSet falco", "ns falco", "Runs one Falco Pod on every node it may run on, and adds one when a node joins.", [28, -68]),
   resource("db-sts", "statefulset", "StatefulSet db", "replicas 3", "Like a Deployment, but with stable identities: db-0, db-1, db-2 start one at a time and keep their volumes.", [28, -68]),
   resource("uploads-pvc", "pvc", "PVC uploads", "10Gi · fast-nvme", "A PersistentVolumeClaim: the app's ask for storage. The provisioner fulfils it with a volume that outlives the Pod.", [28, -68]),
   resource("uploads-pv", "pv", "PV pvc-3f8a91c2…", "10 Gi · nvme", "The PersistentVolume the driver carved out for the claim: a real disk, attachable to one node at a time.", [60, -68], [0, -52, "middle"]),
-  resource("app-cm", "configmap", "ConfigMap app-config", "rev 2", "Key-value configuration stored in the API and projected into Pods as files or env vars.", [28, -68]),
+  resource("app-cm", "configmap", "ConfigMap app-config", "rev 2", "ConfigMap 以键值对的形式保存配置。Pod 可以通过挂载文件或环境变量读取这些配置。", [28, -68]),
   resource("app-secret", "secret", "Secret api-key", "base64", "Sensitive bytes in the API, delivered to Pods only through mounted or env sources.", [60, -68], [0, -52, "middle"]),
   resource("backup-cj", "cronjob", "CronJob backup", "0 2 * * *", "A schedule in the API. At each tick its controller creates a Job object.", [28, -68]),
-  resource("backup-job", "job", "Job backup-28471", "completions 1/1", "Runs Pods until the completions count is reached, retrying failures up to backoffLimit.", [60, -68], [0, -52, "middle"]),
+  resource("backup-job", "job", "Job backup-28471", "completions 1/1", "Job 负责运行 Pod，直到成功完成指定次数。遇到失败时，重试次数受 backoffLimit 限制。", [60, -68], [0, -52, "middle"]),
   resource("kyv-vpol", "policy", "disallow-latest-tag", "ValidatingPolicy", "A ValidatingPolicy: an expression that must be true for every Pod, and for everything that makes Pods.", [28, -68]),
   resource("kyv-mpol", "policy", "default-seccomp", "MutatingPolicy", "A MutatingPolicy: sets the seccomp profile on Pods on their way in.", [60, -68], [0, -52, "middle"]),
   resource("kyv-gpol", "policy", "default-deny", "GeneratingPolicy", "A GeneratingPolicy: puts a NetworkPolicy in every new namespace.", [-4, -68], [0, -52, "middle"]),
@@ -878,7 +878,7 @@ const RESOURCES: Actor[] = [
   resource("web-sm", "servicemonitor", "ServiceMonitor web", "port metrics · 30s", "A Prometheus Operator custom resource: which Services' endpoints to scrape, on which port and path, and how often. The operator turns it into a scrape job.", [28, -68]),
   resource("web-rule", "prometheusrule", "PrometheusRule web", "1 alert", "A Prometheus Operator custom resource holding alert rules: PromQL expressions that, when they stay true long enough, become alerts.", [-4, -68], [0, -52, "middle"]),
   resource("prom-config", "secret", "Secret prometheus-k8s", "prometheus.yaml.gz", "The plain Prometheus configuration the operator generated, gzipped. The Prometheus Pod mounts it; nobody edits it by hand.", [60, -100], [0, -52, "middle"]),
-  resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "A Helm release record: a Secret in the release's namespace holding the chart, the values and the rendered manifest of one revision, gzipped. helm list, upgrade and rollback read these; nothing else in the cluster does.", [-4, -100], [0, -52, "middle"]),
+  resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "Helm 在发布实例的命名空间里用 Secret 保存一次修订的 Chart、配置值和渲染后的清单。helm list、升级和回滚都会读取它。", [-4, -100], [0, -52, "middle"]),
   resource("search-pod", "pod", "Pod search", "Pending", "A Pod with no node: it exists only as a record in the API until the scheduler places it.", [28, -68]),
 ]
 
@@ -1092,10 +1092,10 @@ export const JOINTS: Record<Level, Point[]> = {
 
 /** The plate each level stands on, in ground units, and what is written on it (one line per \\n). */
 export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: number; text: string; at: Point }> = {
-  cluster: { x0: -51, x1: 58, y0: -43, y1: 30, text: "cluster", at: [2, 27.6] },
+  cluster: { x0: -51, x1: 58, y0: -43, y1: 30, text: "集群", at: [2, 27.6] },
   node1: { x0: -70, x1: 66, y0: -58, y1: 60, text: "node-1 · 10.0.1.11", at: [8, 57] },
   node2: { x0: -70, x1: 66, y0: -58, y1: 60, text: "node-2 · 10.0.1.12", at: [8, 57] },
-  pod: { x0: -14, x1: 54, y0: -34, y1: 38, text: "network namespace\nshared by pause and web", at: [-11, -30.8] },
+  pod: { x0: -14, x1: 54, y0: -34, y1: 38, text: "网络命名空间\npause 与 web 共享", at: [-11, -30.8] },
   mesh: { x0: -80, x1: 80, y0: -68, y1: 70, text: "the mesh · namespace default", at: [-22, 66.6] },
   ambient: { x0: -78, x1: 78, y0: -58, y1: 46, text: "the mesh · namespace default", at: [-74, 42.6] },
   admission: { x0: -84, x1: 106, y0: -55, y1: 44, text: "cluster", at: [84, 40.6] },
@@ -1139,11 +1139,11 @@ export const GROUPS: Group[] = [
     floor: { x0: -48, x1: 36, y0: 26, y1: 60, text: "kernel and hardware", at: [-12, 57.6] },
   },
   {
-    id: "cp", level: "cluster", name: "Control plane",
-    about: "The components that run the cluster: the API server, etcd, the scheduler and the controller manager. They decide what should run; the worker nodes run it.",
+    id: "cp", level: "cluster", name: "控制平面",
+    about: "由 API 服务器、etcd、调度器和控制器管理器组成。控制平面决定运行哪些工作负载、放在哪些节点，工作节点负责实际运行。",
     members: ["sched", "kcm", "etcd", "api"],
     hub: "api",
-    floor: { x0: -45, x1: 17, y0: -37, y1: 22, text: "control plane", at: [-43, 19.6] },
+    floor: { x0: -45, x1: 17, y0: -37, y1: 22, text: "控制平面", at: [-43, 19.6] },
   },
   {
     id: "m.webpod", level: "mesh", name: "The web Pod",
@@ -1209,11 +1209,11 @@ export const GROUPS: Group[] = [
     floor: { x0: -88, x1: 38, y0: -58, y1: 14, text: "Pod web-…-x2kqp", at: [-86, 11.6] },
   },
   {
-    id: "ac.ns", level: "argocd", name: "argocd namespace",
-    about: "Argo CD's own Pods, on node-1. They are ordinary Pods with a ServiceAccount: everything they do to this cluster is an API call, the same as kubectl's.",
+    id: "ac.ns", level: "argocd", name: "argocd 命名空间",
+    about: "node-1 上运行 Argo CD 的几个 Pod。它们和其他 Pod 一样使用 ServiceAccount，通过 Kubernetes API 操作集群。",
     members: ["ac.ctrl", "ac.repo", "ac.server"],
     hub: "ac.server",
-    floor: { x0: -62, x1: 26, y0: -58, y1: 22, text: "namespace argocd", at: [-60, 19.6] },
+    floor: { x0: -62, x1: 26, y0: -58, y1: 22, text: "argocd 命名空间", at: [-60, 19.6] },
   },
 ]
 
@@ -1415,7 +1415,7 @@ export function workloadNodes(resources: Record<string, Resource>, pods: PodLayo
 }
 
 export const LEVEL_NAME: Record<Level, string> = {
-  cluster: "Cluster",
+  cluster: "集群",
   node1: "node-1",
   node2: "node-2",
   pod: "Pod web-…-x2kqp",
@@ -1425,7 +1425,7 @@ export const LEVEL_NAME: Record<Level, string> = {
   falco: "node-2, with Falco",
   gpu: "node-2, with a GPU",
   vault: "Pod web-…-x2kqp, with the Vault agent",
-  argocd: "node-1, with Argo CD",
+  argocd: "node-1 上的 Argo CD",
   certmanager: "node-1, with cert-manager",
   prom: "node-1, with Prometheus",
   initpod: "node-2, a Pod starting in order",

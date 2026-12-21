@@ -2,9 +2,21 @@ import { describe, expect, test } from "vitest"
 import { createdBy, lanesOf, podsAt, resourcesAt, timeline } from "../playback"
 import { actorById, expand, floorFor, FLOORS, GROUPS, groundRoute, workloadNodes } from "../scene/world"
 import { surfaceAfter, transitionAfter } from "../scene/transition"
-import { LESSONS, lessonById } from "./lessons"
+import { CHINESE_LESSONS, LESSONS, lessonById } from "./lessons"
 
 const playable = LESSONS.filter((l) => l.steps.length)
+
+test("the Chinese preview covers the first six lessons, including narration and notes", () => {
+  expect(CHINESE_LESSONS.map((l) => l.id)).toEqual(LESSONS.slice(0, 6).map((l) => l.id))
+  for (const lesson of CHINESE_LESSONS) {
+    const prose = [lesson.overview.body, lesson.summary?.body, ...lesson.steps.map((step) => step.body)]
+    for (const event of timeline(lesson).events) {
+      prose.push(event.says)
+      if (event.note) prose.push(event.note)
+    }
+    for (const text of prose) expect(text, lesson.id).toMatch(/\p{Script=Han}/u)
+  }
+})
 
 test("lesson ids are unique", () => {
   const ids = LESSONS.map((l) => l.id)
@@ -31,7 +43,7 @@ describe.each(playable.map((l) => [l.id, l] as const))("%s", (_, lesson) => {
 
   test("has a title and description that fit a search result", () => {
     expect(lesson.seo.title.length).toBeLessThanOrEqual(48)
-    expect(lesson.seo.description.length).toBeGreaterThanOrEqual(110)
+    expect(lesson.seo.description.length).toBeGreaterThanOrEqual(lesson.lang === "zh-CN" ? 35 : 110)
     expect(lesson.seo.description.length).toBeLessThanOrEqual(160)
   })
 

@@ -2,12 +2,12 @@ import type { CSSProperties } from "react"
 import type { Category, ClusterEvent, Layer } from "./types"
 
 export const LAYERS: Record<Layer, { label: string; color: string; meaning: string }> = {
-  api: { label: "API", color: "var(--l-api)", meaning: "requests to the API server" },
-  state: { label: "STATE", color: "var(--l-state)", meaning: "reads and writes in etcd" },
-  control: { label: "CONTROL", color: "var(--l-control)", meaning: "watches, controllers, scheduler" },
-  node: { label: "NODE", color: "var(--l-node)", meaning: "kubelet and the container runtime" },
-  net: { label: "NETWORK", color: "var(--l-net)", meaning: "packets on the wire" },
-  drop: { label: "DROP", color: "var(--l-drop)", meaning: "denied, failed or killed" },
+  api: { label: "API", color: "var(--l-api)", meaning: "发往 API 服务器的请求" },
+  state: { label: "存储", color: "var(--l-state)", meaning: "读写 etcd" },
+  control: { label: "控制", color: "var(--l-control)", meaning: "监听、控制器和调度器" },
+  node: { label: "节点", color: "var(--l-node)", meaning: "kubelet 和容器运行时" },
+  net: { label: "网络", color: "var(--l-net)", meaning: "网络中传输的数据包" },
+  drop: { label: "异常", color: "var(--l-drop)", meaning: "请求被拒绝、操作失败或进程被终止" },
 }
 
 /** An event's color, as the --c its badge or dot reads. */
@@ -19,9 +19,9 @@ export const LEGEND: Layer[] = ["api", "state", "control", "node", "net"]
 export const CATEGORIES: Category[] = ["network", "node", "control", "app", "security"]
 
 export const CATEGORY_NAME: Record<Category, string> = {
-  network: "Network",
-  node: "Node",
-  control: "Control plane",
-  app: "App",
-  security: "Security",
+  network: "网络",
+  node: "节点",
+  control: "控制平面",
+  app: "应用",
+  security: "安全",
 }

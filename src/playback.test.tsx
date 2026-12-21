@@ -60,7 +60,7 @@ test("an event's Pod changes apply when it lands, not when its step opens (rolli
 
 test("resource cards appear as the events that create them land", () => {
   // the Service exists before the lesson starts; nothing else does
-  expect(resourcesAt(lesson, -1)).toEqual({ "web-svc": { kind: "service", name: "Service web", sub: "endpoints: none" } })
+  expect(resourcesAt(lesson, -1)).toEqual({ "web-svc": { kind: "service", name: "Service web", sub: "暂无端点" } })
   const tl = timeline(lesson)
   // e2 (the second event) creates the Deployment once it lands
   expect(resourcesAt(lesson, 0, 2)["web-deploy"]).toMatchObject({ kind: "deployment", state: "creating" })
@@ -69,8 +69,8 @@ test("resource cards appear as the events that create them land", () => {
   expect(resourcesAt(lesson, 3, tl.start[3] + 1)).not.toHaveProperty("web-rs")
   expect(resourcesAt(lesson, 3, tl.start[3] + 2)["web-rs"]).toMatchObject({ kind: "replicaset", state: "creating" })
   // the Service's endpoints only grow once the last event of the lesson lands
-  expect(resourcesAt(lesson, 6, tl.end[6] - 1)["web-svc"].sub).toBe("endpoints: none")
-  expect(resourcesAt(lesson, 6)["web-svc"].sub).toBe("endpoints: 1 · 10.244.2.17")
+  expect(resourcesAt(lesson, 6, tl.end[6] - 1)["web-svc"].sub).toBe("暂无端点")
+  expect(resourcesAt(lesson, 6)["web-svc"].sub).toBe("1 个端点 · 10.244.2.17")
 })
 
 test("a null patch removes a card, and step-opening patches apply before their events", () => {
@@ -163,6 +163,8 @@ test("after an event lands, playback waits longer for a longer caption", () => {
   expect(useApp.getState()).toMatchObject({ reading: true, flight: null })
   // 0.4 s a word, but never under 1.5 s
   expect(eventReadTime({ ...first, says: "Pod ready." })).toBe(1500)
+  expect(eventReadTime({ ...first, says: "准备就绪。" })).toBe(1500)
+  expect(eventReadTime({ ...first, says: "调度器为 Pod 选择运行节点。" })).toBe(2400)
   expect(eventReadTime({ ...first, says: "The kubelet tells the API server it is running." })).toBe(3600)
   expect(eventReadTime({ ...first, says: "Short." })).toBeLessThan(eventReadTime({ ...first, says: "A much longer caption that takes a reader quite a few more seconds to get through properly." }))
   run(750)

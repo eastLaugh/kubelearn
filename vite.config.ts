@@ -29,6 +29,8 @@ function cloudflareAnalytics(): Plugin {
 }
 
 export default defineConfig({
+  // Both Vite builds (client and prerender) must use the same GitHub Pages project path.
+  base: process.env.VITE_SITE_URL ? new URL(process.env.VITE_SITE_URL).pathname : '/',
   plugins: [react(), tailwindcss(), cloudflareAnalytics()],
   build: {
     rolldownOptions: {
