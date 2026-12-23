@@ -2,6 +2,7 @@ import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTri
 import { type CSSProperties, useState } from "react"
 import { layerStyle } from "../data/layers"
 import { lessonById } from "../data/lessons"
+import { participant } from "../data/text"
 import { timeline } from "../playback"
 import { lessonPath } from "../route"
 import { Fields, Frame } from "./Decoder"
@@ -11,43 +12,43 @@ import { Link } from "./Link"
 /** Each question, its answer, and the lesson event that shows it. */
 const QUESTIONS: { question: string; answer: string; lesson: string; event: string }[] = [
   {
-    question: "What does a packet between two nodes look like?",
-    answer: "One ordinary UDP packet. flannel wraps the Pod's own packet in 50 bytes of outer headers.",
+    question: "两个节点之间传输的数据包长什么样？",
+    answer: "在这个示例中，flannel 给 Pod 的原始数据包加上 50 字节的外层包头。节点之间传的就是一个普通的 UDP 包。",
     lesson: "pod-to-pod-across-nodes", event: "ax8",
   },
   {
-    question: "Where does exit code 137 come from?",
-    answer: "128 plus 9, the number of SIGKILL. The kernel killed the app for passing its memory limit.",
+    question: "退出码 137 是怎么来的？",
+    answer: "这里应用超出内存限制，内核用 SIGKILL 终止了它。SIGKILL 的信号编号是 9，退出码就是 128 + 9 = 137。",
     lesson: "oom-killed", event: "om5",
   },
   {
-    question: "Why is my Pod stuck in Pending?",
-    answer: "No node fits it. The scheduler writes the reason into the Pod's status and leaves it unplaced.",
+    question: "为什么 Pod 一直处于 Pending 状态？",
+    answer: "这里没有节点能满足 Pod 的要求。调度器把原因写进 Pod 状态，Pod 继续等待调度。",
     lesson: "the-scheduler", event: "sd7",
   },
   {
-    question: "Which Pod does a Service pick?",
-    answer: "A random one, once per connection. With three Pods, each iptables rule wins a third of the time.",
+    question: "访问 Service 时，请求会转给哪个 Pod？",
+    answer: "示例中的 iptables 规则为每条新连接随机选择一个后端。有 3 个可用 Pod 时，每个被选中的概率都是三分之一。",
     lesson: "pod-calls-service", event: "sv7",
   },
   {
-    question: "Why does a Pod that's shutting down still get requests?",
-    answer: "It has left the Service's endpoints, but the rules on each node haven't been rewritten yet.",
+    question: "为什么正在关闭的 Pod 还会收到请求？",
+    answer: "这个 Pod 已经从 Service 的可用端点中移除，但有些节点上的转发规则还没来得及更新。",
     lesson: "graceful-shutdown", event: "gs3",
   },
   {
-    question: "How long does Kubernetes wait for a dead node?",
-    answer: "Forty seconds of silence before it's NotReady, then five minutes before its Pods are evicted.",
+    question: "节点失联后，Kubernetes 要等多久才会处理？",
+    answer: "在这个例子中，连续 40 秒没收到心跳，节点就会显示为 NotReady。再过 5 分钟，系统开始驱逐上面的 Pod。",
     lesson: "node-goes-dark", event: "dk5",
   },
   {
-    question: "Why does my app still see the old config?",
-    answer: "Environment variables are set when the process starts. Nothing reads the ConfigMap again after that.",
+    question: "为什么应用读到的还是旧配置？",
+    answer: "这里的配置通过环境变量传入。进程启动时就确定了变量值，之后修改 ConfigMap 不会自动更新这些变量。",
     lesson: "configmaps-secrets", event: "cf3",
   },
   {
-    question: "What stops a Pod from reading Secrets?",
-    answer: "RBAC only grants. No rule gives this Pod's ServiceAccount access to Secrets, so it gets a 403.",
+    question: "什么情况下 Pod 读取 Secret 会被拒绝？",
+    answer: "RBAC 需要显式授权。没有规则允许这个 Pod 使用的 ServiceAccount 读取 Secret，所以 API 服务器返回 403。",
     lesson: "rbac-tokens", event: "rb12",
   },
 ]
@@ -61,7 +62,7 @@ const ANSWERS = QUESTIONS.map(({ question, answer, ...at }) => {
 export function Questions() {
   const [open, setOpen] = useState([ANSWERS[0].event.id])
   return (
-    <Accordion className="questions" aria-label="Questions" value={open} onValueChange={setOpen} collapsible={false} style={{ "--n": ANSWERS.length } as CSSProperties}>
+    <Accordion className="questions" aria-label="常见问题" value={open} onValueChange={setOpen} collapsible={false} style={{ "--n": ANSWERS.length } as CSSProperties}>
       {ANSWERS.map(({ question, answer, lesson, event }) => (
         <AccordionItem key={event.id} value={event.id} className="question">
           <AccordionHeader className="question-head">
@@ -74,7 +75,7 @@ export function Questions() {
             <div className="answer-in" style={layerStyle(event)}>
               <p className="answer-says">{answer}</p>
               <p className="answer-route">
-                {event.src === event.dst ? event.src : `${event.src} → ${event.dst}`}
+                {event.src === event.dst ? participant(event.src) : `${participant(event.src)} → ${participant(event.dst)}`}
               </p>
               <p className="answer-info">{event.info}</p>
               {event.frame ? (
@@ -85,7 +86,7 @@ export function Questions() {
                 </div>
               )}
               <Link className="answer-link" to={lessonPath(lesson.id, event.step + 1)}>
-                Watch it in {lesson.title}, step {event.step + 1}
+                查看《{lesson.title}》第 {event.step + 1} 步
                 <Icon name="right" size={13} />
               </Link>
             </div>

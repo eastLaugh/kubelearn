@@ -3,10 +3,10 @@ import { LESSONS } from "./data/lessons"
 import { sentence } from "./data/text"
 import { HOME_PATH, LIBRARY_PATH, lessonPath, pathOf, type Route } from "./route"
 
-export const SITE = "KubeLearn"
-export const ORIGIN = "https://kubelearn.joesabbagh.com"
+export const SITE = "KubeLearn 中文版"
+export const ORIGIN = (import.meta.env.VITE_SITE_URL || "http://localhost:5173").replace(/\/$/, "")
 
-const IMAGE_ALT = `${SITE}: watch a Kubernetes cluster work, one event at a time.`
+const IMAGE_ALT = `${SITE} · 看懂 Kubernetes 集群如何运转`
 
 /** What search results and link previews say about a page. */
 export interface Meta {
@@ -26,6 +26,7 @@ const absolute = (path: string) => ORIGIN + path
 /** Cuts text to the length of a search result's description, at the end of a word. */
 export function clip(text: string, max = 160) {
   if (text.length <= max) return text
+  if (/\p{Script=Han}/u.test(text)) return text.slice(0, max - 1).replace(/[\s，。、]+$/, "") + "…"
   return `${text.slice(0, text.lastIndexOf(" ", max - 1)).replace(/[\s,;:.–-]+$/, "")}…`
 }
 
@@ -38,8 +39,8 @@ const breadcrumbs = (...items: [name: string, path: string][]) => ({
 export function metaFor(route: Route): Meta {
   if (route.page === "notFound") {
     return {
-      title: `Page not found · ${SITE}`,
-      description: "There is no lesson or step at this address.",
+      title: `找不到页面 · ${SITE}`,
+      description: "这个地址没有对应的课程或步骤。",
       url: null,
       canonical: null,
       type: "website",
@@ -50,26 +51,26 @@ export function metaFor(route: Route): Meta {
   const url = absolute(pathOf(route)!)
 
   if (route.page === "home") {
-    const description = "Watch a Kubernetes cluster work, layer by layer: free interactive lessons that go from the packet on the wire to the Pod running your app."
+    const description = "从网络中的数据包到运行应用的 Pod，通过免费中文交互课程，逐步看懂 Kubernetes 集群如何运转。"
     return {
-      title: `${SITE} · See how Kubernetes works, packet to Pod`,
+      title: `${SITE} · 从数据包到 Pod，看懂 Kubernetes`,
       description,
       url,
       canonical: url,
       type: "website",
-      data: [{ "@context": "https://schema.org", "@type": "WebSite", name: SITE, url, description, inLanguage: "en" }],
+      data: [{ "@context": "https://schema.org", "@type": "WebSite", name: SITE, url, description, inLanguage: "zh-CN" }],
     }
   }
 
   if (route.page === "library") {
     return {
-      title: `Interactive Kubernetes lessons · ${SITE}`,
-      description: `${LESSONS.length} free interactive Kubernetes lessons on networking, nodes, the control plane and apps: DNS, Services, scheduling, probes, storage, RBAC and more.`,
+      title: `Kubernetes 交互课程 · ${SITE}`,
+      description: `通过 ${LESSONS.length} 节中文交互课程学习 Kubernetes 网络、节点、控制平面、应用和安全。可以按主题筛选，或搜索课程和步骤。`,
       url,
       canonical: url,
       type: "website",
       data: [
-        breadcrumbs([SITE, HOME_PATH], ["Lessons", LIBRARY_PATH]),
+        breadcrumbs([SITE, HOME_PATH], ["课程", LIBRARY_PATH]),
         {
           "@context": "https://schema.org",
           "@type": "ItemList",
@@ -81,16 +82,17 @@ export function metaFor(route: Route): Meta {
 
   const { lesson, step, finished } = route
   const canonical = absolute(lessonPath(lesson.id))
-  const part = finished ? "Summary" : step < 0 ? null : `Step ${step + 1} of ${lesson.steps.length}`
-  const text = finished ? lesson.summary?.body : step < 0 ? null : `${sentence(lesson.steps[step].title)}: ${lesson.steps[step].body}`
+  const site = lesson.lang === "zh-CN" ? SITE : "KubeLearn"
+  const part = finished ? "小结" : step < 0 ? null : `第 ${step + 1} 步，共 ${lesson.steps.length} 步`
+  const text = finished ? lesson.summary?.body : step < 0 ? null : `${sentence(lesson.steps[step].title)}${lesson.lang === "zh-CN" ? "。" : ". "}${lesson.steps[step].body}`
   return {
-    title: part ? `${lesson.title} · ${part} · ${SITE}` : `${lesson.seo.title} · ${SITE}`,
+    title: part ? `${lesson.title} · ${part} · ${site}` : `${lesson.seo.title} · ${site}`,
     description: text ? clip(text) : lesson.seo.description,
     url,
     canonical,
     type: "article",
     data: [
-      breadcrumbs([SITE, HOME_PATH], ["Lessons", LIBRARY_PATH], [lesson.title, lessonPath(lesson.id)]),
+      breadcrumbs([SITE, HOME_PATH], ["课程", LIBRARY_PATH], [lesson.title, lessonPath(lesson.id)]),
       {
         "@context": "https://schema.org",
         "@type": "LearningResource",
@@ -99,9 +101,9 @@ export function metaFor(route: Route): Meta {
         description: lesson.seo.description,
         url: canonical,
         image: absolute("/og.png"),
-        learningResourceType: "Interactive lesson",
+        learningResourceType: "交互课程",
         about: ["Kubernetes", `Kubernetes ${CATEGORY_NAME[lesson.category].toLowerCase()}`],
-        inLanguage: "en",
+        inLanguage: lesson.lang ?? "en",
         isAccessibleForFree: true,
         isPartOf: { "@type": "WebSite", name: SITE, url: absolute(HOME_PATH) },
       },

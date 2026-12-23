@@ -13,9 +13,9 @@ import { SPEEDS, useApp, useLesson, type PauseAfter } from "../store"
 import { Icon, type IconName } from "./Icon"
 
 const PAUSES: { value: PauseAfter; label: string; hint: string }[] = [
-  { value: "none", label: "Never", hint: "Plays straight through to the summary" },
-  { value: "step", label: "Step", hint: "Stops after every step" },
-  { value: "event", label: "Event", hint: "Stops after every event: press Next to see the next one" },
+  { value: "none", label: "不暂停", hint: "连续播放到本课小结" },
+  { value: "step", label: "每步", hint: "每个步骤结束后暂停" },
+  { value: "event", label: "每个事件", hint: "每个事件结束后暂停，点击「下一个事件」继续" },
 ]
 
 function Settings() {
@@ -26,17 +26,17 @@ function Settings() {
   return (
     <Popover>
       <Tooltip>
-        <TooltipTrigger render={<PopoverTrigger render={<ToolbarButton /> as ReactElement} />} className="ibtn ghost" aria-label="Playback settings" data-fast={speed > 1 || undefined}>
+        <TooltipTrigger render={<PopoverTrigger render={<ToolbarButton /> as ReactElement} />} className="ibtn ghost" aria-label="播放设置" data-fast={speed > 1 || undefined}>
           <Icon name="sliders" />
           {speed > 1 && <span className="speed-tag">{speed}×</span>}
         </TooltipTrigger>
-        <TooltipContent className="tip">Playback settings</TooltipContent>
+        <TooltipContent className="tip">播放设置</TooltipContent>
       </Tooltip>
       <PopoverContent className="popover settings" side="top" sideOffset={10}>
-        <PopoverTitle className="sr-only">Pause and speed</PopoverTitle>
+        <PopoverTitle className="sr-only">暂停与倍速</PopoverTitle>
         <div className="setting">
-          <span>Pause after</span>
-          <SegmentedControl aria-label="Pause after" className="seg" value={pauseAfter} onValueChange={(v) => v && s().setPauseAfter(v as PauseAfter)}>
+          <span>何时暂停</span>
+          <SegmentedControl aria-label="何时暂停" className="seg" value={pauseAfter} onValueChange={(v) => v && s().setPauseAfter(v as PauseAfter)}>
             <SegmentedControlIndicator className="seg-indicator" />
             {PAUSES.map((p) => (
               <SegmentedControlItem key={p.value} value={p.value} title={p.hint}>{p.label}</SegmentedControlItem>
@@ -44,8 +44,8 @@ function Settings() {
           </SegmentedControl>
         </div>
         <div className="setting">
-          <span>Speed <kbd>]</kbd></span>
-          <SegmentedControl aria-label="Speed" className="seg" value={String(speed)} onValueChange={(v) => v && s().setSpeed(Number(v))}>
+          <span>倍速 <kbd>]</kbd></span>
+          <SegmentedControl aria-label="倍速" className="seg" value={String(speed)} onValueChange={(v) => v && s().setSpeed(Number(v))}>
             <SegmentedControlIndicator className="seg-indicator" />
             {SPEEDS.map((x) => (
               <SegmentedControlItem key={x} value={String(x)}>{x}×</SegmentedControlItem>
@@ -54,7 +54,7 @@ function Settings() {
         </div>
         <Button className="btn sm restart" onClick={() => s().restart()}>
           <Icon name="replay" size={12} />
-          Restart lesson <kbd>R</kbd>
+          从头开始 <kbd>R</kbd>
         </Button>
       </PopoverContent>
     </Popover>
@@ -77,24 +77,24 @@ export function Transport() {
   const last = step >= lesson.steps.length - 1
 
   const [icon, label]: [IconName, string] = playing
-    ? ["pause", "Pause"]
+    ? ["pause", "暂停"]
     : finished
-      ? ["replay", "Replay"]
+      ? ["replay", "重新播放"]
       : stepDone && !last
-        ? ["next", "Next step"]
+        ? ["next", "下一步"]
         : stepDone && last
-          ? ["right", "Summary"]
+          ? ["right", "小结"]
           : midStep && pauseAfter === "event"
-            ? ["right", "Next event"]
-            : ["play", step < 0 ? "Play" : "Continue"]
+            ? ["right", "下一个事件"]
+            : ["play", step < 0 ? "播放" : "继续"]
 
   return (
-    <Toolbar aria-label="Playback" className="transport">
+    <Toolbar aria-label="播放控制" className="transport">
       <Tooltip>
-        <TooltipTrigger render={<ToolbarButton onClick={() => s().prevStep()} disabled={step < 0} /> as ReactElement} className="ibtn ghost" aria-label="Previous step">
+        <TooltipTrigger render={<ToolbarButton onClick={() => s().prevStep()} disabled={step < 0} /> as ReactElement} className="ibtn ghost" aria-label="上一步">
           <Icon name="prev" />
         </TooltipTrigger>
-        <TooltipContent className="tip">Previous step <kbd>←</kbd></TooltipContent>
+        <TooltipContent className="tip">上一步 <kbd>←</kbd></TooltipContent>
       </Tooltip>
       <ToolbarButton render={<Button />} className="btn primary play" data-attention={(stepDone || midStep) && !playing && !finished ? "" : undefined} onClick={() => s().togglePlay()}>
         <Icon name={icon} size={12} />

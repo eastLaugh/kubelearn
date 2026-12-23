@@ -19,7 +19,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      {page === "lesson" && <a className="skip-link" href="#stage">Skip to the diagram</a>}
+      {page === "lesson" && <a className="skip-link" href="#stage">跳到示意图</a>}
       <Header />
       {page === "home" ? (
         <Home />
@@ -29,13 +29,13 @@ export default function App() {
         <NotFound />
       ) : (
         <main className="workspace" data-diagram-only={diagramOnly || undefined} data-flow-open={flowOpen || undefined}>
-          <ErrorBoundary label="The diagram">
+          <ErrorBoundary label="示意图">
             <Stage />
           </ErrorBoundary>
-          <ErrorBoundary label="The story column">
+          <ErrorBoundary label="课程讲解">
             <Details />
           </ErrorBoundary>
-          <ErrorBoundary label="The events drawer">
+          <ErrorBoundary label="事件面板">
             <EventFlow />
           </ErrorBoundary>
         </main>

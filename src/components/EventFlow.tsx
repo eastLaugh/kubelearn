@@ -7,6 +7,7 @@ import {
 } from "@ui-sdk/react/segmented-control"
 import { lazy, Suspense, useEffect, useRef, type CSSProperties } from "react"
 import { LAYERS, layerStyle, LEGEND } from "../data/layers"
+import { participant } from "../data/text"
 import { timeline } from "../playback"
 import { useApp, useLesson, type FlowTab } from "../store"
 import { Decoder } from "./Decoder"
@@ -41,18 +42,18 @@ function Events() {
     <div className="flowbody" data-decoder={index >= 0 || undefined}>
       <div className="tablewrap" ref={scroller}>
         <div className="erow ehead" aria-hidden="true">
-          <span>No.</span><span>From → to</span><span>Info</span><span>Size</span>
+          <span>序号</span><span>来源 → 目标</span><span>内容</span><span>大小</span>
         </div>
         {events.length === 0 ? (
           <p className="empty-row">
-            {step < 0 ? "Nothing on the wire yet. Press Play, or pick a step." : "Waiting for the first event…"}
+            {step < 0 ? "还没有事件。点击播放，或选择一个步骤。" : "等待第一个事件…"}
           </p>
         ) : (
-          <Listbox aria-label="Events" className="elist" value={selected} onValueChange={(v) => selectEvent(typeof v === "string" ? v : null)}>
+          <Listbox aria-label="事件" className="elist" value={selected} onValueChange={(v) => selectEvent(typeof v === "string" ? v : null)}>
             {events.map((e, i) => (
               <ListboxItem key={e.id} value={e.id} className="erow" label={`${i + 1} ${e.info}`} data-step-start={i > 0 && e.step !== events[i - 1].step ? "" : undefined}>
                 <span><span className="badge" style={layerStyle(e)} title={LAYERS[e.layer].label}>{i + 1}</span></span>
-                <span className="clip" title={`${e.src} → ${e.dst}`}>{e.src === e.dst ? e.src : `${e.src} → ${e.dst}`}</span>
+                <span className="clip" title={`${participant(e.src)} → ${participant(e.dst)}`}>{e.src === e.dst ? participant(e.src) : `${participant(e.src)} → ${participant(e.dst)}`}</span>
                 <span className="clip" title={e.info}>{e.info}</span>
                 <span className="size">{e.size}</span>
               </ListboxItem>
@@ -85,27 +86,27 @@ export function EventFlow() {
   const setOpen = useApp((s) => s.setFlowOpen)
 
   return (
-    <section className="flow" aria-label="Event flow">
+    <section className="flow" aria-label="事件流">
       <Collapsible open={open} onOpenChange={setOpen} className="flow-collapsible">
         <div className="flow-bar">
-          <CollapsibleTrigger className="flow-toggle" title="Show or hide the events (E)">
+          <CollapsibleTrigger className="flow-toggle" title="展开或收起事件面板 (E)">
             <Icon name="right" size={14} className="flow-chevron" />
-            Events
+            事件
             <Progress />
           </CollapsibleTrigger>
           {open && (
-            <SegmentedControl aria-label="Event flow view" className="seg sm" value={tab} onValueChange={(v) => v && setTab(v as FlowTab)}>
+            <SegmentedControl aria-label="事件面板视图" className="seg sm" value={tab} onValueChange={(v) => v && setTab(v as FlowTab)}>
               <SegmentedControlIndicator className="seg-indicator" />
-              <SegmentedControlItem value="events">Events</SegmentedControlItem>
-              <SegmentedControlItem value="timing">Timing</SegmentedControlItem>
+              <SegmentedControlItem value="events">事件</SegmentedControlItem>
+              <SegmentedControlItem value="timing">耗时</SegmentedControlItem>
             </SegmentedControl>
           )}
           {open && (
-            <div className="legend" aria-label="Layer colors">
+            <div className="legend" aria-label="颜色图例">
               {LEGEND.map((l) => (
                 <span key={l} style={{ "--c": LAYERS[l].color } as CSSProperties}>
                   <i aria-hidden="true" />
-                  {LAYERS[l].label.toLowerCase()}
+                  {LAYERS[l].label}
                 </span>
               ))}
             </div>

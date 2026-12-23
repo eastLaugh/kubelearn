@@ -29,7 +29,7 @@ function search(query: string): Match[] {
   const words = terms(query)
   return LESSONS.flatMap((lesson) => {
     const titles = lesson.steps.map((step) => sentence(step.title))
-    const text = [lesson.title, lesson.subtitle, CATEGORY_NAME[lesson.category], ...titles].join(" ").toLowerCase()
+    const text = [lesson.title, lesson.subtitle, lesson.id, lesson.lang === "zh-CN" ? "中文" : "英文", lesson.category, CATEGORY_NAME[lesson.category], ...titles].join(" ").toLowerCase()
     if (!hasAll(text, words)) return []
     const steps = words.length
       ? titles.flatMap((title, i): [number, string][] => (hasAll(title.toLowerCase(), words) ? [[i, title]] : []))
@@ -65,8 +65,8 @@ export function Library() {
     <main className="library" aria-labelledby="library-title">
       <div className="library-inner">
         <header className="library-head">
-          <h1 id="library-title" ref={headingRef} tabIndex={-1} className="library-title">Kubernetes lessons</h1>
-          <p className="library-lead">{LESSONS.length} lessons on how a cluster works, from packets on the wire up to the app</p>
+          <h1 id="library-title" ref={headingRef} tabIndex={-1} className="library-title">Kubernetes 课程</h1>
+          <p className="library-lead">共 {LESSONS.length} 节中文交互课程。按主题选课，或搜索课程名和步骤。</p>
         </header>
 
         <div className="library-filters">
@@ -75,37 +75,37 @@ export function Library() {
             <Input
               ref={searchRef}
               type="search"
-              aria-label="Search lessons and steps"
-              placeholder="Search lessons and steps"
+              aria-label="搜索课程和步骤"
+              placeholder="搜索课程和步骤"
               value={query}
               onValueChange={(value) => setLibraryQuery(value)}
             />
-            <InputClear className="ibtn ghost sm" aria-label="Clear search">
+            <InputClear className="ibtn ghost sm" aria-label="清空搜索">
               <Icon name="close" />
             </InputClear>
           </InputGroup>
           <SegmentedControl
             className="seg"
-            aria-label="Category"
+            aria-label="课程分类"
             value={filter}
             onValueChange={(value) => setLibraryFilter((value as LibraryFilter | null) ?? "all")}
           >
             <SegmentedControlIndicator className="seg-indicator" />
             {(["all", ...CATEGORIES] as const).map((category) => (
               <SegmentedControlItem key={category} value={category}>
-                {category === "all" ? "All" : CATEGORY_NAME[category]}
+                {category === "all" ? "全部" : CATEGORY_NAME[category]}
                 <span className="seg-count">{count(category)}</span>
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
         </div>
 
-        <p className="sr-only" role="status">{shown.length === 1 ? "1 lesson" : `${shown.length} lessons`}</p>
+        <p className="sr-only" role="status">找到 {shown.length} 节课</p>
 
         {shown.length === 0 ? (
           <div className="library-empty">
-            <p>No lesson matches {query ? <>“{query}”</> : "that"}{filter !== "all" && <> in {CATEGORY_NAME[filter]}</>}.</p>
-            <Button className="btn" onClick={clear}>Clear filters</Button>
+            <p>{filter !== "all" && <>「{CATEGORY_NAME[filter]}」分类中</>}没有{query && <>与「{query}」相关的</>}课程。</p>
+            <Button className="btn" onClick={clear}>清除筛选</Button>
           </div>
         ) : (
           CATEGORIES.map((category) => {
@@ -116,19 +116,19 @@ export function Library() {
               <section key={category} className="library-group" aria-labelledby={`group-${category}`}>
                 <header className="library-group-head">
                   <h2 id={`group-${category}`} className="library-group-title">{CATEGORY_NAME[category]}</h2>
-                  <p className="library-group-count">{group.length === 1 ? "1 lesson" : `${group.length} lessons`}</p>
+                  <p className="library-group-count">{group.length} 节课</p>
                   {!query && <LayerArt category={category} />}
                 </header>
                 <ul className="lesson-list" style={{ "--rows": rows } as CSSProperties}>
                   {group.map(({ lesson, steps }, i) => (
                     <li key={lesson.id} className="lesson-item" data-column-end={i === rows - 1 || undefined}>
                       <div className="lesson-row">
-                        <Link className="lesson-link" to={lessonPath(lesson.id)}>{lesson.title}</Link>
-                        <p className="lesson-sub">{lesson.subtitle}</p>
-                        <span className="lesson-meta">{lesson.steps.length} steps</span>
+                        <Link lang={lesson.lang ?? "en"} className="lesson-link" to={lessonPath(lesson.id)}>{lesson.title}</Link>
+                        <p lang={lesson.lang ?? "en"} className="lesson-sub">{lesson.subtitle}</p>
+                        <span className="lesson-meta">{lesson.steps.length} 步</span>
                       </div>
                       {steps.length > 0 && (
-                        <ul className="lesson-steps" aria-label={`Matching steps in ${lesson.title}`}>
+                        <ul className="lesson-steps" aria-label={`《${lesson.title}》中匹配的步骤`}>
                           {steps.slice(0, 3).map(([i, title]) => (
                             <li key={i}>
                               <Link to={lessonPath(lesson.id, i + 1)}>

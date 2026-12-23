@@ -24,6 +24,13 @@ test("a lesson's steps and summary are canonical to the lesson", () => {
   }
 })
 
+test("lesson metadata reports the language of the actual lesson", () => {
+  expect(meta("/deploy-an-app/2").data).toContainEqual(expect.objectContaining({ inLanguage: "zh-CN" }))
+  for (const lesson of LESSONS) {
+    expect(meta(`/${lesson.id}`).data).toContainEqual(expect.objectContaining({ inLanguage: "zh-CN" }))
+  }
+})
+
 test("only real pages match, and each leads back to its own path", () => {
   for (const path of [...indexed, "/rolling-update/1", "/rolling-update/summary"]) expect(pathOf(matchPath(path))).toBe(path)
   for (const path of ["/nope", "/404", "/lessons/1", "/rolling-update/0", "/rolling-update/99", "/rolling-update/x", "/rolling-update/1/2"]) {
@@ -46,6 +53,7 @@ test("head tags are escaped", () => {
 test("clip cuts at a word", () => {
   expect(clip("short")).toBe("short")
   expect(clip("one two, three", 10)).toBe("one two…")
+  expect(clip("调度器为应用选择运行节点", 7)).toBe("调度器为应用…")
 })
 
 test("the sitemap lists the homepage, the lessons page and every lesson", () => {
@@ -56,9 +64,9 @@ test("each prerendered page holds its own heading, and a lesson holds its whole 
   const built = new Map([...pages()].map((p) => [p.file, p]))
   for (const { file, body } of built.values()) expect(body.match(/<h1/g), file).toHaveLength(1)
   for (const lesson of LESSONS) {
-    const text = new DOMParser().parseFromString(built.get(`${lesson.id}.html`)!.body, "text/html").body.textContent
+    const text = new DOMParser().parseFromString(built.get(`${lesson.id}/index.html`)!.body, "text/html").body.textContent
     for (const step of lesson.steps) expect(text).toContain(step.body)
-    expect(built.has(`${lesson.id}/${lesson.steps.length}.html`)).toBe(true)
+    expect(built.has(`${lesson.id}/${lesson.steps.length}/index.html`)).toBe(true)
   }
-  expect(built.get("404.html")!.body).toContain("Page not found")
+  expect(built.get("404.html")!.body).toContain("找不到页面")
 })

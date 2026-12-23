@@ -13,7 +13,7 @@ await build({
   logLevel: "warn",
   build: { ssr: "src/prerender.tsx", outDir: bundle, emptyOutDir: true, copyPublicDir: false },
 })
-const { pages, sitemap } = await import(pathToFileURL(resolve(bundle, "prerender.js")).href)
+const { pages, robots, sitemap } = await import(pathToFileURL(resolve(bundle, "prerender.js")).href)
 
 const template = await readFile(resolve(dist, "index.html"), "utf8")
 const HEAD = /<!-- scripts\/prerender\.mjs [^]*?<\/title>/
@@ -28,5 +28,6 @@ for (const { file, head, body } of pages()) {
   count++
 }
 await writeFile(resolve(dist, "sitemap.xml"), sitemap())
+await writeFile(resolve(dist, "robots.txt"), robots)
 await rm(bundle, { recursive: true })
 console.log(`prerendered ${count} pages`)
