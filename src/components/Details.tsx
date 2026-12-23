@@ -60,7 +60,7 @@ function Summary() {
         </Button>
         {next !== lesson && (
           <Button className="btn primary" onClick={() => openLesson(next.id)}>
-            {lesson.lang === "zh-CN" && next.lang !== "zh-CN" ? "下一课（英文）" : "下一课"}
+            下一课
             <Icon name="right" size={13} />
           </Button>
         )}

@@ -26,7 +26,9 @@ test("a lesson's steps and summary are canonical to the lesson", () => {
 
 test("lesson metadata reports the language of the actual lesson", () => {
   expect(meta("/deploy-an-app/2").data).toContainEqual(expect.objectContaining({ inLanguage: "zh-CN" }))
-  expect(meta("/dns-in-cluster").data).toContainEqual(expect.objectContaining({ inLanguage: "en" }))
+  for (const lesson of LESSONS) {
+    expect(meta(`/${lesson.id}`).data).toContainEqual(expect.objectContaining({ inLanguage: "zh-CN" }))
+  }
 })
 
 test("only real pages match, and each leads back to its own path", () => {

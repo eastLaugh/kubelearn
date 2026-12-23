@@ -1,21 +1,25 @@
 import { describe, expect, test } from "vitest"
 import { createdBy, lanesOf, podsAt, resourcesAt, timeline } from "../playback"
-import { actorById, expand, floorFor, FLOORS, GROUPS, groundRoute, workloadNodes } from "../scene/world"
+import { ACTORS, actorById, expand, floorFor, FLOORS, GROUPS, groundRoute, workloadNodes } from "../scene/world"
 import { surfaceAfter, transitionAfter } from "../scene/transition"
-import { CHINESE_LESSONS, LESSONS, lessonById } from "./lessons"
+import { LESSONS, lessonById } from "./lessons"
 
 const playable = LESSONS.filter((l) => l.steps.length)
 
-test("the Chinese preview covers the first six lessons, including narration and notes", () => {
-  expect(CHINESE_LESSONS.map((l) => l.id)).toEqual(LESSONS.slice(0, 6).map((l) => l.id))
-  for (const lesson of CHINESE_LESSONS) {
-    const prose = [lesson.overview.body, lesson.summary?.body, ...lesson.steps.map((step) => step.body)]
+test("all lessons have Chinese text, including narration and notes", () => {
+  for (const lesson of LESSONS) {
+    expect(lesson.lang, lesson.id).toBe("zh-CN")
+    const prose = [lesson.title, lesson.seo.description, lesson.overview.body, lesson.summary?.body, ...lesson.steps.map((step) => step.body)]
     for (const event of timeline(lesson).events) {
       prose.push(event.says)
       if (event.note) prose.push(event.note)
     }
     for (const text of prose) expect(text, lesson.id).toMatch(/\p{Script=Han}/u)
   }
+})
+
+test("the diagram explains each component and group in Chinese", () => {
+  for (const item of [...ACTORS, ...GROUPS]) expect(item.about, item.id).toMatch(/\p{Script=Han}/u)
 })
 
 test("lesson ids are unique", () => {
@@ -287,7 +291,7 @@ describe("the cert-manager lesson", () => {
     const at = (id: string) => events.findIndex((e) => e.id === id)
     expect(at("cm20")).toBeLessThan(at("cm21"))
     expect(at("cm26")).toBeLessThan(at("cm31"))
-    expect(podsAt(lesson, lesson.steps.findIndex((s) => s.title === "SIGNED")).node1).toHaveLength(3)
+    expect(podsAt(lesson, events[at("cm31")].step).node1).toHaveLength(3)
   })
 
   test("the self-check and the validation both come in through the load balancer and ingress-nginx", () => {
@@ -316,8 +320,8 @@ describe("the signed-images lesson", () => {
   })
 
   test("the tag is pinned to a digest before the signature is checked, and nodes pull by digest", () => {
-    const pin = events.findIndex((e) => e.title === "PIN IT")
-    const check = events.findIndex((e) => e.title === "FETCH THE SIGNATURE")
+    const pin = events.findIndex((e) => e.id === "si13")
+    const check = events.findIndex((e) => e.id === "si16")
     expect(pin).toBeGreaterThan(-1)
     expect(pin).toBeLessThan(check)
     expect(events[pin].path).toEqual(["g.kyverno", "g.mutate"])

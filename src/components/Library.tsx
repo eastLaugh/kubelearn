@@ -7,7 +7,7 @@ import {
 } from "@ui-sdk/react/segmented-control"
 import { type CSSProperties, useEffect, useMemo, useRef } from "react"
 import { CATEGORIES, CATEGORY_NAME } from "../data/layers"
-import { CHINESE_LESSONS, LESSONS } from "../data/lessons"
+import { LESSONS } from "../data/lessons"
 import { sentence } from "../data/text"
 import type { Lesson } from "../data/types"
 import { type LibraryFilter, useApp } from "../store"
@@ -66,7 +66,7 @@ export function Library() {
       <div className="library-inner">
         <header className="library-head">
           <h1 id="library-title" ref={headingRef} tabIndex={-1} className="library-title">Kubernetes 课程</h1>
-          <p className="library-lead">共 {LESSONS.length} 节课，其中 {CHINESE_LESSONS.length} 节已译成中文。搜索「中文」可查看全部中文课程。</p>
+          <p className="library-lead">共 {LESSONS.length} 节中文交互课程。按主题选课，或搜索课程名和步骤。</p>
         </header>
 
         <div className="library-filters">

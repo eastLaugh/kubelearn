@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { beforeEach, expect, test, vi } from "vitest"
 import App from "./App"
-import { CHINESE_LESSONS } from "./data/lessons"
+import { LESSONS } from "./data/lessons"
 import { useApp } from "./store"
 
 const agent = createAgent()
@@ -92,11 +92,11 @@ test("the Lessons link opens a page that searches and filters every lesson", asy
 
   await user.click(within(page).getByRole("radio", { name: /^全部/ }))
   await user.type(within(page).getByRole("searchbox", { name: "搜索课程和步骤" }), "dns")
-  expect(lessonLinks().map((a) => a.textContent)).toContain("DNS in the cluster")
+  expect(lessonLinks().map((a) => a.textContent)).toContain("集群内的 DNS")
   expect(lessonLinks().length).toBeLessThan(50)
 
-  await user.click(within(page).getByRole("link", { name: "DNS in the cluster" }))
-  expect(within(details()).getByRole("heading", { name: "DNS in the cluster" })).toBeTruthy()
+  await user.click(within(page).getByRole("link", { name: "集群内的 DNS" }))
+  expect(within(details()).getByRole("heading", { name: "集群内的 DNS" })).toBeTruthy()
   expect(within(details()).getByRole("button", { name: /播放全部 6 步/ })).toBeTruthy()
 })
 
@@ -184,24 +184,26 @@ test("with no lesson in the address the homepage opens, and its links lead into 
   expect(within(details()).getByRole("heading", { name: "部署应用" })).toBeTruthy()
 })
 
-test("the homepage and the 中文 search list the same translated lessons", async () => {
+test("the homepage introduces six lessons and the 中文 search finds the full course", async () => {
   const user = userEvent.setup()
   window.history.replaceState(null, "", "/")
   render(<App />)
-  const section = screen.getByRole("region", { name: "中文课程" })
+  const section = screen.getByRole("region", { name: "从这六节课开始" })
   const links = within(section).getAllByRole("link").map((a) => a.getAttribute("href"))
-  expect(links).toEqual(CHINESE_LESSONS.map((lesson) => `/${lesson.id}`))
+  expect(links).toEqual(LESSONS.slice(0, 6).map((lesson) => `/${lesson.id}`))
   await user.click(screen.getByRole("link", { name: /浏览全部/ }))
   await user.type(screen.getByRole("searchbox"), "中文")
   const library = screen.getByRole("main", { name: "Kubernetes 课程" })
   const matches = within(library).getAllByRole("link").map((a) => a.getAttribute("href"))
-  expect(matches.sort()).toEqual(links.sort())
+  expect(matches.sort()).toEqual(LESSONS.map((lesson) => `/${lesson.id}`).sort())
 })
 
-test("the last translated summary marks the next lesson as English", () => {
+test("the Helm summary continues into the Chinese networking course", async () => {
+  const user = userEvent.setup()
   window.history.replaceState(null, "", "/helm-install/summary")
   render(<App />)
-  expect(within(details()).getByRole("button", { name: "下一课（英文）" })).toBeTruthy()
+  await user.click(within(details()).getByRole("button", { name: "下一课" }))
+  expect(within(details()).getByRole("heading", { name: "同一节点上的 Pod 如何通信" })).toBeTruthy()
 })
 
 test("the logo goes home from a lesson", async () => {
@@ -227,7 +229,7 @@ test("a question on the homepage opens the event that answers it, linked to its 
   const section = screen.getByRole("region", { name: "从一个问题开始" })
   await user.click(within(section).getByRole("button", { name: "退出码 137 是怎么来的？" }))
   expect(within(section).getByText("137 (128 + SIGKILL 9)")).toBeTruthy()
-  await user.click(within(section).getByRole("link", { name: "查看《OOMKilled》第 4 步" }))
+  await user.click(within(section).getByRole("link", { name: "查看《内存超限与 OOMKilled》第 4 步" }))
   expect(window.location.pathname).toBe("/oom-killed/4")
 })
 
@@ -253,7 +255,7 @@ test("Back returns to the page before, without reloading", async () => {
   const user = userEvent.setup()
   window.history.replaceState(null, "", "/lessons")
   render(<App />)
-  await user.click(screen.getByRole("link", { name: "DNS in the cluster" }))
+  await user.click(screen.getByRole("link", { name: "集群内的 DNS" }))
   expect(window.location.pathname).toBe("/dns-in-cluster")
   act(() => window.history.back())
   expect(await screen.findByRole("main", { name: "Kubernetes 课程" })).toBeTruthy()

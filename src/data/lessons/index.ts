@@ -103,6 +103,4 @@ export const LESSONS: Lesson[] = [
   falcoAlerts,
 ]
 
-export const CHINESE_LESSONS = LESSONS.filter((lesson) => lesson.lang === "zh-CN")
-
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id)

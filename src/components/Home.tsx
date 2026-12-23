@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { CATEGORIES, CATEGORY_NAME } from "../data/layers"
-import { CHINESE_LESSONS, LESSONS } from "../data/lessons"
+import { LESSONS } from "../data/lessons"
 import type { Category } from "../data/types"
 import { LIBRARY_PATH, lessonPath, REPO_URL } from "../route"
 import { useApp } from "../store"
@@ -18,8 +18,8 @@ const HOW: [string, string][] = [
 const CLUSTER_FACTS: [string, string][] = [
   ["你的电脑 · kubectl", "192.168.1.10"],
   ["控制平面", "10.0.0.10:6443"],
-  ["node-1", "10.0.1.11 · Pods 10.244.1.0/24"],
-  ["node-2", "10.0.1.12 · Pods 10.244.2.0/24"],
+  ["node-1", "10.0.1.11 · Pod 网段 10.244.1.0/24"],
+  ["node-2", "10.0.1.12 · Pod 网段 10.244.2.0/24"],
   ["负载均衡器", "203.0.113.50"],
   ["应用 · web", "3 个副本 · 10.96.120.15:80"],
 ]
@@ -27,7 +27,7 @@ const CLUSTER_FACTS: [string, string][] = [
 export function Home() {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { setLibraryFilter, setLibraryQuery } = useApp.getState()
-  const first = CHINESE_LESSONS[0]
+  const first = LESSONS[0]
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true })
@@ -42,7 +42,7 @@ export function Home() {
     <main className="home" aria-labelledby="home-title">
       <section className="hero">
         <div className="hero-copy">
-          <p className="hero-kicker">KubeLearn 中文版 · 已翻译 {CHINESE_LESSONS.length} / {LESSONS.length} 节课</p>
+          <p className="hero-kicker">KubeLearn 中文版 · {LESSONS.length} 节交互课程</p>
           <h1 id="home-title" ref={headingRef} tabIndex={-1} className="hero-title">
             看懂 Kubernetes 集群如何运转
           </h1>
@@ -65,9 +65,9 @@ export function Home() {
 
       <div className="home-inner">
         <section className="home-section" aria-labelledby="translated-title">
-          <h2 id="translated-title" className="home-h2">中文课程</h2>
+          <h2 id="translated-title" className="home-h2">从这六节课开始</h2>
           <ol className="translated">
-            {CHINESE_LESSONS.map((lesson, i) => (
+            {LESSONS.slice(0, 6).map((lesson, i) => (
               <li key={lesson.id}>
                 <Link className="lesson-row" to={lessonPath(lesson.id)}>
                   <span className="lesson-link">{i + 1}. {lesson.title}</span>
@@ -132,7 +132,7 @@ export function Home() {
           </div>
           <a className="btn lg" href={REPO_URL} target="_blank" rel="noopener noreferrer">
             <Icon name="github" size={16} />
-            参与中文翻译
+            查看中文源码
           </a>
         </section>
       </div>
