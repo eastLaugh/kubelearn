@@ -27,7 +27,7 @@ export const tenantQuotas: Lesson = {
   category: "security",
   seo: {
     title: "Kubernetes 资源配额、默认限制与 Pod 安全准入",
-    description: "给团队的命名空间设置 LimitRange、ResourceQuota 和 restricted 级别的 Pod 安全策略，跟着第一次部署看这三项检查如何生效。",
+    description: "给团队的 Namespace 设置 LimitRange、ResourceQuota 和 restricted 级别的 Pod 安全策略，跟着第一次部署看这三项检查如何生效。",
   },
   actors: ["you", "cp", "node1", "node2", "team-quota", "team-limits", "team-deploy", "team-rs", "team-rs2"],
   opens: { api: "admission" },
@@ -40,19 +40,19 @@ export const tenantQuotas: Lesson = {
     "kubelet · node-1": "nodes", "kubelet · node-2": "nodes",
   },
   overview: {
-    body: "团队 A 在共享集群中获得了自己的命名空间。API 服务器内置三种机制约束它的资源使用和安全设置。LimitRange 为没有明确设置资源的容器填入默认值，ResourceQuota 限制命名空间的资源总量，Pod 安全准入则执行 restricted 级别的要求。这些检查无需另装 Webhook 或控制器。团队部署第一个应用时会依次遇到它们，我们按 API 服务器的处理顺序来看。",
+    body: "团队 A 在共享集群中获得了自己的 Namespace。API Server 内置三种机制约束它的资源使用和安全设置。LimitRange 为没有明确设置资源的容器填入默认值，ResourceQuota 限制 Namespace 的资源总量，Pod Security Admission 则检查 Pod 是否符合 restricted 级别的安全要求。这些检查无需另装 Webhook 或 Controller。团队部署第一个应用时会依次遇到它们，我们按 API Server 的处理顺序来看。",
     facts: [
-      ["命名空间", "team-a · enforce 和 warn 都设为 restricted"],
+      ["Namespace", "team-a · enforce 和 warn 都设为 restricted"],
       ["配额", "requests.cpu 2 · requests.memory 4Gi · pods 5"],
       ["默认值", "请求 100m / 128Mi · 上限 500m / 512Mi"],
-      ["实现位置", "API 服务器内置的准入插件"],
+      ["实现位置", "API Server 内置的准入插件"],
     ],
   },
   steps: [
     {
       title: "配置租户",
-      subtitle: "命名空间和它的规则",
-      body: "你创建 team-a 命名空间，加上两个标签，将 Pod 安全准入的 enforce 和 warn 模式都设为 restricted。然后创建 ResourceQuota，限制所有 Pod 的 CPU 请求总量、内存请求总量和 Pod 数量。再添加 LimitRange，给未自行设置资源的容器提供默认请求量和上限。控制器管理器中的配额控制器清点现有用量，目前各项都是零。",
+      subtitle: "Namespace 和它的规则",
+      body: "你创建 team-a Namespace，加上两个标签，将 Pod 安全准入的 enforce 和 warn 模式都设为 restricted。然后创建 ResourceQuota，限制所有 Pod 的 CPU 请求总量、内存请求总量和 Pod 数量。再添加 LimitRange，给未自行设置资源的容器提供默认请求量和上限。Controller Manager 中的 ResourceQuota Controller 清点现有用量，目前各项都是零。",
       facts: [
         ["标签", "pod-security.kubernetes.io/enforce · /warn: restricted"],
         ["ResourceQuota", "requests.cpu 2 · requests.memory 4Gi · pods 5"],
@@ -63,14 +63,14 @@ export const tenantQuotas: Lesson = {
       focus: ["you", "api", "kcm", "team-quota", "team-limits"],
       events: [
         ev({
-          id: "tq1", at: 0, src: "kubectl", dst: API, layer: "api", size: "0.3 KB", title: "创建命名空间 team-a", path: ["you", "api"],
+          id: "tq1", at: 0, src: "kubectl", dst: API, layer: "api", size: "0.3 KB", title: "创建 Namespace team-a", path: ["you", "api"],
           says: "你创建 team-a，将 Pod 安全级别设为 restricted。",
           info: "POST /api/v1/namespaces  team-a",
           decoded: [sec("标签", [["pod-security.kubernetes.io/enforce", "restricted", true], ["pod-security.kubernetes.io/warn", "restricted"], ["…/enforce-version", "未设置 · 使用 latest"]])],
         }),
         ev({
           id: "tq2", at: 500, src: "kubectl", dst: API, layer: "api", size: "0.6 KB", title: "设置配额和默认值", path: ["you", "api"],
-          says: "你为这个命名空间添加 ResourceQuota 和 LimitRange。",
+          says: "你为这个 Namespace 添加 ResourceQuota 和 LimitRange。",
           info: "POST …/namespaces/team-a/resourcequotas · …/limitranges",
           res: { "team-quota": quota("Pod 0/5", "creating"), "team-limits": limits("creating") },
           decoded: [
@@ -80,7 +80,7 @@ export const tenantQuotas: Lesson = {
         }),
         ev({
           id: "tq3", at: 800, src: KCM, dst: API, layer: "control", size: "0.3 KB", title: "统计已用量", path: ["kcm", "team-quota"],
-          says: "配额控制器统计命名空间内的用量，把结果写入配额状态。",
+          says: "ResourceQuota Controller 统计 Namespace 内的用量，把结果写入配额状态。",
           info: "PUT …/resourcequotas/team-a/status",
           res: { "team-quota": quota("Pod 0/5 · CPU 0/2", "active"), "team-limits": limits("active") },
           decoded: [sec("status.used", [["pods", "0", true], ["requests.cpu", "0"], ["requests.memory", "0"]])],
@@ -90,7 +90,7 @@ export const tenantQuotas: Lesson = {
     {
       title: "警告后仍能保存",
       subtitle: "Pod 安全准入对 Deployment 只发出警告",
-      body: "团队提交了一个名为 app 的 Deployment，既没写 securityContext，也没写 resources。进入 API 服务器。请求先通过认证和授权，随后在验证准入环节，Pod 安全准入插件检查 Deployment 的 Pod 模板，发现四项不符合 restricted 要求。但 enforce 模式只对 Pod 本身强制执行，检查 Deployment 时只适用 warn 和 audit 模式。于是 Deployment 被保存，kubectl 打印出一条很容易被忽略的警告。",
+      body: "团队提交了一个名为 app 的 Deployment，既没写 securityContext，也没写 resources。进入 API Server。请求先通过认证和授权，随后在验证准入环节，Pod 安全准入插件检查 Deployment 的 Pod 模板，发现四项不符合 restricted 要求。但 enforce 模式只对 Pod 本身强制执行，检查 Deployment 时只适用 warn 和 audit 模式。于是 Deployment 被保存，kubectl 打印出一条很容易被忽略的警告。",
       facts: [
         ["对象", "Deployment app · 缺少 securityContext"],
         ["enforce", "只对 Pod 强制执行"],
@@ -102,7 +102,7 @@ export const tenantQuotas: Lesson = {
       events: [
         ev({
           id: "tq4", at: 60000, src: "kubectl", dst: AUTHN, layer: "api", size: "1.4 KB", title: "收到 Deployment", path: ["g.client", "g.authn"],
-          says: "团队提交的 Deployment 到达 API 服务器。",
+          says: "团队提交的 Deployment 到达 API Server。",
           info: "POST /apis/apps/v1/namespaces/team-a/deployments  app",
           res: { "team-deploy": deploy("3 个副本", "creating") },
           decoded: [sec("Pod 模板", [["image", "registry.example.com/team-a/app:2.0"], ["securityContext", "无", true], ["resources", "无"]])],
@@ -132,11 +132,11 @@ export const tenantQuotas: Lesson = {
       ],
     },
     {
-      title: "ReplicaSet 创建失败",
+      title: "创建 Pod 时被拒绝",
       subtitle: "相同的规则对每个 Pod 强制执行",
-      body: "Deployment 控制器创建 ReplicaSet，ReplicaSet 控制器尝试创建第一个 Pod。这一次，提交的对象就是 Pod。LimitRange 先补上 requests 和 limits。接下来 Pod 安全准入以 enforce 模式检查，发现同样的四项违规，直接返回 403 Forbidden。ReplicaSet 记录 FailedCreate 事件并且不断重试，Deployment 显示 ReplicaFailure。大家习惯先查的 kubectl get pods 里却什么也没有。",
+      body: "Deployment Controller 创建 ReplicaSet，ReplicaSet Controller 尝试创建第一个 Pod。这一次，提交的对象就是 Pod。LimitRange 先补上 requests 和 limits。接下来 Pod 安全准入以 enforce 模式检查，发现同样的四项违规，直接返回 403 Forbidden。ReplicaSet Controller 记录 FailedCreate 事件并不断重试，Deployment 显示 ReplicaFailure。大家习惯先查的 kubectl get pods 里却什么也没有。",
       facts: [
-        ["请求方", "ReplicaSet 控制器"],
+        ["请求方", "ReplicaSet Controller"],
         ["先修改", "LimitRange 补上默认的 requests 和 limits"],
         ["随后", "PodSecurity enforce → 403 Forbidden"],
         ["在哪里查", "kubectl describe rs · 查找 FailedCreate"],
@@ -146,14 +146,14 @@ export const tenantQuotas: Lesson = {
       events: [
         ev({
           id: "tq8", at: 60500, src: RS_CTRL, dst: AUTHN, layer: "api", size: "1.6 KB", title: "第一个 Pod", path: ["g.client", "g.authn"],
-          says: "ReplicaSet 控制器请求创建第一个 Pod。",
+          says: "ReplicaSet Controller 请求创建第一个 Pod。",
           info: "POST /api/v1/namespaces/team-a/pods  app-6d9f…-",
           res: { "team-rs": rs("0/3 个 Pod", "creating") },
           decoded: [sec("客户端", [["用户", "system:serviceaccount:kube-system:replicaset-controller"], ["对象", "从模板创建的 Pod", true]])],
         }),
         ev({
           id: "tq9", at: 60502, src: AUTHZ, dst: MUTATE, layer: "api", size: "0.2 KB", title: "补上默认值", path: ["g.authz", "g.mutate"],
-          says: "LimitRanger 准入插件为容器填入命名空间配置的默认请求量和资源上限。",
+          says: "LimitRanger 准入插件为容器填入 Namespace 配置的默认请求量和资源上限。",
           info: "LimitRanger · 已为容器 app 设置 CPU、内存请求和限制",
           decoded: [sec("容器 app", [["请求量", "CPU 100m · 内存 128Mi", true], ["资源限制", "CPU 500m · 内存 512Mi"], ["注解", "kubernetes.io/limit-ranger: LimitRanger plugin set: cpu, memory request for container app; cpu, memory limit for container app"]])],
         }),
@@ -191,7 +191,7 @@ export const tenantQuotas: Lesson = {
         }),
         ev({
           id: "tq12", at: 300100, src: RS_CTRL, dst: API, layer: "control", size: "1.8 KB", title: "Pod 获准创建", path: ["kcm", "api"],
-          says: "新的 ReplicaSet 创建三个 Pod，这次三个都通过了准入检查。",
+          says: "ReplicaSet Controller 按新模板创建 3 个 Pod，这次三个都通过了准入检查。",
           info: "POST …/namespaces/team-a/pods × 3 · 201 Created",
           res: { "team-rs2": rs2("3 个 Pod", "creating"), "team-rs": rs("0 个 Pod · 已缩容"), "team-deploy": deploy("3 个副本") },
           pods: { node1: ["other", "starting", "starting"], node2: ["other", "starting"] },
@@ -202,7 +202,7 @@ export const tenantQuotas: Lesson = {
     {
       title: "计入配额",
       subtitle: "每个 Pod 都占用一部分额度",
-      body: "跟着其中一个 Pod 走一遍准入流程。LimitRanger 已为它填入 100m CPU 和 128Mi 内存。验证准入阶段，ResourceQuota 插件把这些请求量加到命名空间已用量上，与配额上限逐项比较。没有超额，它就先把新总量写入配额状态，再保存 Pod。更新使用配额对象的 resourceVersion，避免两个同时创建的 Pod 重复占用同一份余额。如果配额限制了 requests.cpu，缺少 CPU 请求量的 Pod 会被拒绝。团队之所以能省略这个字段，是因为 LimitRange 帮它填了默认值。",
+      body: "跟着其中一个 Pod 走一遍准入流程。LimitRanger 已为它填入 100m CPU 和 128Mi 内存。验证准入阶段，ResourceQuota 插件把这些请求量加到 Namespace 已用量上，与配额上限逐项比较。没有超额，它就先把新总量写入配额状态，再保存 Pod。更新使用配额对象的 resourceVersion，避免两个同时创建的 Pod 重复占用同一份余额。如果配额限制了 requests.cpu，缺少 CPU 请求量的 Pod 会被拒绝。团队之所以能省略这个字段，是因为 LimitRange 帮它填了默认值。",
       facts: [
         ["这个 Pod", "cpu 100m · memory 128Mi · pods 1"],
         ["计入以后", "cpu 300m/2 · memory 384Mi/4Gi · pods 3/5"],
@@ -214,7 +214,7 @@ export const tenantQuotas: Lesson = {
       events: [
         ev({
           id: "tq14", at: 300101, src: SCHEMA, dst: VALIDATE, layer: "api", size: " - ", title: "检查配额", path: ["g.schema", "g.validate"],
-          says: "ResourceQuota 把这个 Pod 的请求量加到命名空间总量上，再和上限比较。",
+          says: "ResourceQuota 把这个 Pod 的请求量加到 Namespace 总量上，再和上限比较。",
           info: "ResourceQuota team-a: pods 2+1 ≤ 5 · requests.cpu 200m+100m ≤ 2",
           decoded: [sec("规则求值", [["pods", "2 + 1 = 3 ≤ 5 ✓", true], ["requests.cpu", "200m + 100m = 300m ≤ 2 ✓"], ["requests.memory", "256Mi + 128Mi = 384Mi ≤ 4Gi ✓"]])],
         }),
@@ -224,14 +224,14 @@ export const tenantQuotas: Lesson = {
           info: "PUT /registry/resourcequotas/team-a/team-a · 然后写入 /registry/pods/team-a/app-58c7…",
           res: { "team-quota": quota("Pod 3/5 · CPU 300m/2") },
           decoded: [sec("顺序", [["1", "比对配额的 resourceVersion 后更新 status.used", true], ["2", "写入 Pod 对象"], ["出现冲突时", "另一个 Pod 先占用了配额 · 重新计算后重试"]])],
-          note: "后台的配额控制器会根据实际对象重新计算用量。如果 Pod 被删除，或扣完额度后写入 Pod 失败，计数也能得到纠正。",
+          note: "后台的 ResourceQuota Controller 会根据实际对象重新计算用量。如果 Pod 被删除，或扣完额度后写入 Pod 失败，计数也能得到纠正。",
         }),
       ],
     },
     {
       title: "超出配额",
       subtitle: "只准五个，却要创建第六个",
-      body: "三个 Pod 都启动了。之后团队把 app 扩到六个副本。再增加两个仍符合要求，配额用到了 5/5。轮到第六个，ResourceQuota 插件返回 403，提示 exceeded quota。和 Pod 安全检查失败时一样，收到错误的是 ReplicaSet 控制器。ReplicaSet 上出现 FailedCreate 事件，Deployment 上出现 ReplicaFailure 条件，副本数停在 5/6。要等有人提高配额、释放额度或缩小目标副本数，情况才会改变。",
+      body: "三个 Pod 都启动了。之后团队把 app 扩到六个副本。再增加两个仍符合要求，配额用到了 5/5。轮到第六个，ResourceQuota 插件返回 403，提示 exceeded quota。和 Pod 安全检查失败时一样，收到错误的是 ReplicaSet Controller。ReplicaSet 上出现 FailedCreate 事件，Deployment 上出现 ReplicaFailure 条件，副本数停在 5/6。要等有人提高配额、释放额度或缩小目标副本数，情况才会改变。",
       facts: [
         ["扩容", "3 → 6"],
         ["获准", "第 4、5 个 Pod · 配额用到 5/5"],
@@ -266,7 +266,7 @@ export const tenantQuotas: Lesson = {
         }),
         ev({
           id: "tq18", at: 900300, src: API, dst: RS_CTRL, layer: "drop", size: "0.7 KB", title: "超出配额", path: ["api", "kcm"],
-          says: "第 6 个 Pod 会让命名空间超过 Pod 数量上限，因此被拒绝。",
+          says: "第 6 个 Pod 会让 Namespace 超过 Pod 数量上限，因此被拒绝。",
           info: `pods "app-58c7…-" is forbidden: ${QUOTA_ERROR}`,
           res: { "team-rs2": rs2("5/6 · FailedCreate"), "team-deploy": deploy("5/6 · ReplicaFailure") },
           decoded: [
@@ -286,11 +286,11 @@ export const tenantQuotas: Lesson = {
     },
     {
       title: "完整的租户隔离",
-      subtitle: "命名空间能隔离什么",
-      body: "要把命名空间用作租户边界，还要在这三项机制之外加上两项。用 RBAC 限制团队 A 只操作 team-a 的资源，再用 NetworkPolicy 限定 Pod 可以与谁通信。这五项机制限制的是 API 操作和网络通信。各租户的 Pod 仍共享节点、内核和控制平面。需要更强的隔离时，可以为每个租户分配单独的节点池，甚至独立的集群。前面三种准入机制都是 API 服务器内置的，能表达的规则范围固定。需要自定义检查时，可以使用 Kyverno。",
+      subtitle: "Namespace 能隔离什么",
+      body: "要把 Namespace 用作租户边界，还要在这三项机制之外加上两项。用 RBAC 限制团队 A 只操作 team-a 的资源，再用 NetworkPolicy 限定 Pod 可以与谁通信。这五项机制限制的是 API 操作和网络通信。各租户的 Pod 仍共享 Node、内核和 Control Plane。需要更强的隔离时，可以为每个租户分配单独的节点池，甚至独立的集群。前面三种准入机制都是 API Server 内置的，能表达的规则范围固定。需要自定义检查时，可以使用 Kyverno。",
       facts: [
-        ["命名空间内", "LimitRange · ResourceQuota · Pod 安全准入 · RBAC · NetworkPolicy"],
-        ["仍然共享", "节点、内核和控制平面"],
+        ["Namespace 内", "LimitRange · ResourceQuota · Pod 安全准入 · RBAC · NetworkPolicy"],
+        ["仍然共享", "Node、内核和 Control Plane"],
         ["加强隔离", "先为租户独立分配节点池，再考虑独立集群"],
         ["内置规则与 Kyverno", "内置检查范围固定 · Kyverno 支持自定义策略"],
       ],
@@ -304,14 +304,14 @@ export const tenantQuotas: Lesson = {
           decoded: [
             sec("RoleBinding team-a-edit", [["subjects", "用户组 team-a"], ["roleRef", "ClusterRole edit · 仅在 team-a 中生效", true]]),
             sec("NetworkPolicy default-deny", [["podSelector", "{} · team-a 中的每个 Pod"], ["policyTypes", "Ingress"], ["影响", "在其他规则明确允许之前，入站流量都到不了 team-a 的 Pod"]]),
-            sec("API 服务器的执行顺序", [["变更准入", "先执行 LimitRanger，再调用 Kyverno 等 Webhook"], ["验证准入", "PodSecurity、ResourceQuota，然后是 Webhook"]]),
+            sec("API Server 的执行顺序", [["变更准入", "先执行 LimitRanger，再调用 Kyverno 等 Webhook"], ["验证准入", "PodSecurity、ResourceQuota，然后是 Webhook"]]),
           ],
         }),
       ],
     },
   ],
   timing: [
-    { value: "t1", label: "命名空间、配额和默认值", layer: "api", start: 0, duration: 800 },
+    { value: "t1", label: "Namespace、配额和默认值", layer: "api", start: 0, duration: 800 },
     { value: "t2", label: "Deployment 带警告保存", layer: "api", start: 60000, duration: 6 },
     { value: "t3", label: "Pod 全部被拒", layer: "drop", start: 60500, duration: 239500 },
     { value: "t4", label: "修复后 3 个 Pod 获准并就绪", layer: "node", start: 300000, duration: 6000 },
@@ -320,7 +320,7 @@ export const tenantQuotas: Lesson = {
   timingNote: "时间来自一次示例运行。准入本身只需要微秒到毫秒，较长的间隔主要是人发现问题和修改配置所用的时间。",
   summary: {
     title: "三个插件，按顺序检查",
-    body: "API 服务器内置的准入插件按顺序检查 Pod。先在变更准入阶段由 LimitRanger 补全默认值，再在验证准入阶段依次检查 Pod 安全要求和资源配额。Pod 安全准入只对 Pod 强制执行，所以有问题的 Deployment 可能带着警告保存，直到 ReplicaSet 创建 Pod 时才失败。配额则在保存 Pod 之前就会扣除。这两类拒绝都会在 ReplicaSet 上留下 FailedCreate 事件。一直看不到新 Pod 时，就从那里查起。",
+    body: "API Server 内置的准入插件按顺序检查 Pod。先在变更准入阶段由 LimitRanger 补全默认值，再在验证准入阶段依次检查 Pod 安全要求和资源配额。Pod 安全准入只对 Pod 强制执行，所以有问题的 Deployment 可能带着警告保存，直到 ReplicaSet Controller 请求创建 Pod 时才失败。配额则在保存 Pod 之前就会扣除。这两类拒绝都会在 ReplicaSet 上留下 FailedCreate 事件。一直看不到新 Pod 时，就从那里查起。",
     facts: [
       ["默认值", "LimitRanger · 变更准入阶段"],
       ["拒绝请求", "先 PodSecurity，再 ResourceQuota · 验证准入阶段"],

@@ -13,7 +13,7 @@ export const ciliumEbpf: Lesson = {
   category: "network",
   seo: {
     title: "Kubernetes 中的 Cilium 与 eBPF",
-    description: "看看 Cilium 如何在各节点的内核中加载 eBPF 程序，用身份执行网络策略，并接替 flannel、Calico 和 kube-proxy 的工作。",
+    description: "看看 Cilium 如何在各 Node 的内核中加载 eBPF 程序，用身份执行网络策略，并接替 flannel、Calico 和 kube-proxy 的工作。",
   },
   actors: ["you", "cp", "node1", "node2"],
   pods: { node1: ["other", "other", "v1"], node2: ["other", "v1", "v1"] },
@@ -30,7 +30,7 @@ export const ciliumEbpf: Lesson = {
     [KQ9TW]: "Pod kq9tw", [API_POD]: "api Pod", [BUSYBOX]: "busybox Pod",
   },
   overview: {
-    body: "还是同一个集群，这次用 Cilium 重建网络。一个 DaemonSet 加上各节点内核里的 eBPF 程序，接替了 flannel、Calico 和 kube-proxy。Pod 仍使用普通 IP，每个包经过隧道时也照样要增加封装字节。变化在于内核现在查映射表（map）就能执行策略，数据包穿过隧道时，还会带上一个代表 Pod 标签的数字。",
+    body: "还是同一个集群，这次用 Cilium 重建网络。一个 DaemonSet 加上各 Node 内核里的 eBPF 程序，接替了 flannel、Calico 和 kube-proxy。Pod 仍使用普通 IP，每个包经过隧道时也照样要增加封装字节。变化在于内核现在查映射表（map）就能执行策略，数据包穿过隧道时，还会带上一个代表 Pod 标签的数字。",
     facts: [
       ["替代组件", "flannel · Calico · kube-proxy"],
       ["数据路径", "每个 veth 上运行 eBPF · 查映射表，省去遍历 iptables 链"],
@@ -41,11 +41,11 @@ export const ciliumEbpf: Lesson = {
   steps: [
     {
       title: "更换网络组件",
-      subtitle: "一个 DaemonSet，两个节点的内核",
-      body: "这个集群原来用 flannel 连通网络，用 Calico 执行策略，用 kube-proxy 处理 Service。改用 Cilium 后，三者都被移除。每个节点运行一个 cilium-agent Pod，由它编译一组 eBPF 程序并加载到本机内核。eBPF 程序是一小段经过验证、由特定事件触发的代码。这里每当数据包经过 Pod 的 veth，内核就运行这段代码。代理负责监听变化、写入配置，程序负责转发、改写和丢包。集群里已经没有 kube-proxy 了。",
+      subtitle: "一个 DaemonSet，两个 Node 的内核",
+      body: "这个集群原来用 flannel 连通网络，用 Calico 执行策略，用 kube-proxy 处理 Service。改用 Cilium 后，三者都被移除。每个 Node 运行一个 cilium-agent Pod，由它编译一组 eBPF 程序并加载到本机内核。eBPF 程序是一小段经过验证、由特定事件触发的代码。这里每当数据包经过 Pod 的 veth，内核就运行这段代码。代理负责监听变化、写入配置，程序负责转发、改写和丢包。集群里已经没有 kube-proxy 了。",
       facts: [
         ["移除", "flannel · calico · kube-proxy"],
-        ["新增", "cilium-agent DaemonSet · 每个节点一个代理"],
+        ["新增", "cilium-agent DaemonSet · 每个 Node 一个代理"],
         ["内核中", "每个 veth 和隧道设备上都加载 eBPF"],
         ["Pod 感受到", "没有变化 · IP 和 Service 照旧"],
       ],
@@ -54,7 +54,7 @@ export const ciliumEbpf: Lesson = {
       events: [
         ev({
           id: "ce1", at: 0, src: "kubectl", dst: "kube-apiserver", layer: "api", size: "1.4 KB", title: "安装 Cilium", path: ["you", "api"],
-          says: "你部署一个 DaemonSet，让每个节点都运行一个代理。",
+          says: "你部署一个 DaemonSet，让每个 Node 都运行一个代理。",
           info: "POST /apis/apps/v1/namespaces/kube-system/daemonsets",
           decoded: [
             sec("请求体 · DaemonSet", [["image", "quay.io/cilium/cilium:v1.17.1"], ["kubeProxyReplacement", "true", true], ["隧道", "geneve · 端口 6081"], ["监听对象", "Pod、Service、策略和身份"]]),
@@ -62,10 +62,10 @@ export const ciliumEbpf: Lesson = {
         }),
         ev({
           id: "ce2", at: 2, src: "kube-apiserver", dst: "etcd", layer: "state", size: "1.1 KB", title: "保存配置", path: ["api", "etcd"],
-          says: "DaemonSet 已保存，Kubernetes 照常在每个节点启动一个代理 Pod。",
+          says: "DaemonSet 已保存，Kubernetes 照常在每个 Node 启动一个代理 Pod。",
           info: "Txn put /registry/daemonsets/kube-system/cilium",
           decoded: [
-            sec("etcd", [["存储键", "/registry/daemonsets/kube-system/cilium"], ["修订号", "52310", true], ["结果", "每个节点一个 cilium-agent Pod"]]),
+            sec("etcd", [["存储键", "/registry/daemonsets/kube-system/cilium"], ["修订号", "52310", true], ["结果", "每个 Node 一个 cilium-agent Pod"]]),
           ],
         }),
         ev({
@@ -81,7 +81,7 @@ export const ciliumEbpf: Lesson = {
           says: "node-2 上的代理独立完成相同的操作。",
           info: "cilium-agent · 宿主机网络命名空间 · 已建立监听",
           decoded: [
-            sec("省去中间层", [["每个节点", "各有自己的代理和映射表"], ["共享方式", "仅通过 API 共享"], ["flannel · calico", "未运行", true]]),
+            sec("省去中间层", [["每个 Node", "各有自己的代理和映射表"], ["共享方式", "仅通过 API 共享"], ["flannel · calico", "未运行", true]]),
           ],
         }),
         ev({
@@ -139,11 +139,11 @@ export const ciliumEbpf: Lesson = {
           decoded: [
             sec("身份 15361", [["标签", "k8s:app=web · k8s:io.kubernetes.pod.namespace=default"], ["分配结果", "最先见到这组标签的代理负责创建", true], ["身份编号", "编号可以任意分配，身份由标签决定"], ["ipcache", "10.244.1.12 → 15361 → 隧道 10.0.1.11"]]),
           ],
-          note: "各代理通过 CiliumIdentity 对象读取同一个编号，无需自己重新计算。即使两个带 app=web 标签的 Pod 位于不同节点，从未通信，也会共用 15361。",
+          note: "各代理通过 CiliumIdentity 对象读取同一个编号，无需自己重新计算。即使两个带 app=web 标签的 Pod 位于不同 Node，从未通信，也会共用 15361。",
         }),
         ev({
           id: "ce10", at: 26, src: "cilium-agent · node-1", dst: "kube-apiserver", layer: "api", size: "0.4 KB", title: "通过 API 共享", path: ["n1.containerd", "n1.api"],
-          says: "身份信息提交给 API 服务器，其他代理通过 watch 收到更新。",
+          says: "身份信息提交给 API Server，其他代理通过 watch 收到更新。",
           info: "POST /apis/cilium.io/v2/ciliumidentities · name 15361",
           decoded: [
             sec("CiliumIdentity", [["对象", "15361 · 标签 app=web"], ["使用方", "每个代理都通过 watch 获取"], ["node-2 获得的信息", "10.244.1.12 → 15361 → 经由 10.0.1.11", true]]),
@@ -154,7 +154,7 @@ export const ciliumEbpf: Lesson = {
     {
       title: "把策略写进映射表",
       subtitle: "按身份查询允许列表",
-      body: "上一课的 NetworkPolicy 原封不动地保留了下来。对于带 app:api 标签的 Pod，策略只允许来自 app:web Pod 的请求访问 TCP 8080 端口。Calico 会在每个节点上把标签转换成 IP 集合和 iptables 链。现在 node-2 上的代理只需为 api Pod 的 veth 算出一条判定规则，即身份 15361 访问 TCP 8080 时允许通过。它把结果写进一张 BPF 映射表，剩下的工作交给内核。",
+      body: "上一课的 NetworkPolicy 原封不动地保留了下来。对于带 app:api 标签的 Pod，策略只允许来自 app:web Pod 的请求访问 TCP 8080 端口。Calico 会在每个 Node 上把标签转换成 IP 集合和 iptables 链。现在 node-2 上的代理只需为 api Pod 的 veth 算出一条判定规则，即身份 15361 访问 TCP 8080 时允许通过。它把结果写进一张 BPF 映射表，剩下的工作交给内核。",
       facts: [
         ["同一条策略", "app:api · 允许 app:web 访问 8080"],
         ["Calico 的做法", "标签 → IP 集合 → iptables 链"],
@@ -166,7 +166,7 @@ export const ciliumEbpf: Lesson = {
       events: [
         ev({
           id: "ce11", at: 40, src: "kube-apiserver", dst: "cilium-agent · node-2", layer: "control", size: "1.0 KB", title: "监听同一条策略", path: ["n2.api", "n2.cni0"],
-          says: "node-2 的代理收到策略，编译本节点需要执行的部分。",
+          says: "node-2 的代理收到策略，编译本机需要执行的部分。",
           info: "WATCH ADDED NetworkPolicy api-allow-web",
           decoded: [
             sec("代理的计算结果", [["端点", `${API_POD} · 10.244.2.19`], ["允许", "身份 15361 · TCP 8080", true], ["其余流量", "默认拒绝"]]),
@@ -186,7 +186,7 @@ export const ciliumEbpf: Lesson = {
           info: "WATCH ADDED Pod web-…-q7d2h · node-1",
           pods: { node1: ["other", "other", "v1", "starting"] },
           decoded: [
-            sec("与 Calico 对照", [["Calico 的做法", "在每个节点上把 10.244.1.31 加入 IP 集合"], ["Cilium", "标签相同 → 身份仍是 15361，已有规则允许它访问", true], ["node-2 的内核", "没有变化"]]),
+            sec("与 Calico 对照", [["Calico 的做法", "在每个 Node 上把 10.244.1.31 加入 IP 集合"], ["Cilium", "标签相同 → 身份仍是 15361，已有规则允许它访问", true], ["node-2 的内核", "没有变化"]]),
           ],
         }),
         ev({
@@ -203,7 +203,7 @@ export const ciliumEbpf: Lesson = {
     {
       title: "从 veth 发出",
       subtitle: "先检查出站策略，再做 Geneve 封装",
-      body: "和网络策略那一课一样，kq9tw 用 curl 直接访问 api Pod，从 10.244.1.12 连到 10.244.2.19:8080。SYN 离开容器后，最先遇到的是代理挂在 veth 上的程序。它先检查出站策略。没有策略选中 kq9tw 的出站流量，放行。接着它在 ipcache 查询目标地址，发现 10.244.2.19 的身份是 16001，位于隧道另一端。于是程序把包交给 cilium_geneve 设备，用 Geneve 和 UDP 6081 封装。头部有个 24 位的网络标识符，flannel 以前把它固定设为 1，这里则填上 kq9tw 自己的身份 15361。",
+      body: "和NetworkPolicy 那一课一样，kq9tw 用 curl 直接访问 api Pod，从 10.244.1.12 连到 10.244.2.19:8080。SYN 离开容器后，最先遇到的是代理挂在 veth 上的程序。它先检查出站策略。没有策略选中 kq9tw 的出站流量，放行。接着它在 ipcache 查询目标地址，发现 10.244.2.19 的身份是 16001，位于隧道另一端。于是程序把包交给 cilium_geneve 设备，用 Geneve 和 UDP 6081 封装。头部有个 24 位的网络标识符，flannel 以前把它固定设为 1，这里则填上 kq9tw 自己的身份 15361。",
       facts: [
         ["请求", "10.244.1.12 → 10.244.2.19:8080"],
         ["出站", "没有策略选中 kq9tw → 允许"],
@@ -255,7 +255,7 @@ export const ciliumEbpf: Lesson = {
     {
       title: "经过底层网络",
       subtitle: "一个 UDP 包带着一个编号",
-      body: "两个节点之间传输的是一个普通 UDP 包。Cilium 已完成策略判断、确定隧道并写入身份，节点间的网络无需了解这些细节。和使用 flannel 时一样，沿途路由器只看外层包头。区别藏在 VNI 字段里的数字中。",
+      body: "两个 Node 之间传输的是一个普通 UDP 包。Cilium 已完成策略判断、确定隧道并写入身份，Node 间的网络无需了解这些细节。和使用 flannel 时一样，沿途路由器只看外层包头。区别藏在 VNI 字段里的数字中。",
       facts: [
         ["底层网络看到", "10.0.1.11 ⇄ 10.0.1.12 · UDP 6081"],
         ["VNI", "15361 · 发送方的身份"],
@@ -283,7 +283,7 @@ export const ciliumEbpf: Lesson = {
     {
       title: "接收端如何判定",
       subtitle: "按身份查一次表",
-      body: "node-2 的隧道程序解开封装，读出 VNI 中的源身份 15361。标签信息随包而来，无需询问 API 服务器、查询 IP 集合或联系其他节点。再往前就是 api Pod 的 veth，程序在这里完成全部策略检查，在映射表中查询（身份 15361，TCP，8080）。对应记录写着 ALLOW。调用 connect() 约 0.4 ms 后，SYN 就进入了 Pod 的网络命名空间。",
+      body: "node-2 的隧道程序解开封装，读出 VNI 中的源身份 15361。标签信息随包而来，无需询问 API Server、查询 IP 集合或联系其他 Node。再往前就是 api Pod 的 veth，程序在这里完成全部策略检查，在映射表中查询（身份 15361，TCP，8080）。对应记录写着 ALLOW。调用 connect() 约 0.4 ms 后，SYN 就进入了 Pod 的网络命名空间。",
       facts: [
         ["从 VNI 读取", "源身份 15361 · 无需额外查询"],
         ["检查", "map[(15361, TCP, 8080)] → ALLOW"],
@@ -370,7 +370,7 @@ export const ciliumEbpf: Lesson = {
     {
       title: "没有 kube-proxy 的 Service",
       subtitle: "在套接字上改写地址",
-      body: "kube-proxy 还有一项工作需要接手，把 Service 地址换成 Pod 地址。现在也由代理加载的程序完成，其中一个程序甚至不用挂到网卡上。busybox 连接 web 服务 10.96.120.15:80 时，挂在 connect() 调用上的 BPF 程序查询后端，随机选中本机的 web-…-kq9tw。在任何数据包产生之前，它就把套接字的目标改为 10.244.1.12:8080。系统从未构造过以 ClusterIP 为目标的包。",
+      body: "kube-proxy 还有一项工作需要接手，把 Service 地址换成 Pod 地址。现在也由代理加载的程序完成，其中一个程序甚至不用挂到网卡上。busybox 连接 Service web 10.96.120.15:80 时，挂在 connect() 调用上的 BPF 程序查询后端，随机选中本机的 web-…-kq9tw。在任何数据包产生之前，它就把套接字的目标改为 10.244.1.12:8080。系统从未构造过以 ClusterIP 为目标的包。",
       facts: [
         ["连接地址", "10.96.120.15:80 · Service web"],
         ["挂载点", "cgroup/connect4 · 调用 connect() 时"],
@@ -398,7 +398,7 @@ export const ciliumEbpf: Lesson = {
         }),
         ev({
           id: "ce29", at: 80.4, src: BUSYBOX, dst: KQ9TW, layer: "net", size: "74 B", title: "直接发给 Pod", path: ["n1.cni0", "n1.podA"],
-          says: "整个 Service 调用只需要在同一节点的两个 Pod 之间发送普通数据包。",
+          says: "整个 Service 调用只需要在同一 Node 的两个 Pod 之间发送普通数据包。",
           info: "SYN 10.244.1.30:42322 → 10.244.1.12:8080",
           frame: [
             layer("Ethernet", "busybox → kq9tw", 14), layer("IPv4", "10.244.1.30 → 10.244.1.12", 20), layer("TCP", "42322 → 8080 [SYN]", 40),
@@ -406,7 +406,7 @@ export const ciliumEbpf: Lesson = {
           decoded: [
             sec("无需虚拟 IP 和隧道", [["目标地址", "Pod IP · 在套接字层改写", true], ["路径", "veth → veth · 一次 BPF 重定向"], ["回包", "同一个套接字 · 应用以为自己连的是虚拟 IP"]]),
           ],
-          note: "如果选中远端后端，套接字会指向远端 Pod 的 IP，数据包就走前面那条 Geneve 隧道。对于套接字挂载点看不到的流量，比如从节点外进入的数据包，才需要在 tc 处逐包改写服务地址。代理还能把包含双方身份的流量记录报告给 Hubble。",
+          note: "如果选中远端后端，套接字会指向远端 Pod 的 IP，数据包就走前面那条 Geneve 隧道。对于套接字挂载点看不到的流量，比如从 Node 外进入的数据包，才需要在 tc 处逐包改写服务地址。代理还能把包含双方身份的流量记录报告给 Hubble。",
         }),
       ],
     },
@@ -423,7 +423,7 @@ export const ciliumEbpf: Lesson = {
   ],
   summary: {
     title: "让内核识别标签",
-    body: "Cilium 让可编程的内核处理网络流量。代理把标签转换成身份，依据身份写入映射表，并在各个 veth 和隧道设备上加载经过验证的小程序。数据包带着 Pod 身份穿过隧道，接收方只需查一次哈希表就能判断是否放行。Pod 换了节点也无需重写基于身份的策略。访问 Service 同样可以通过查表完成，有时甚至发生在生成数据包之前。",
+    body: "Cilium 让可编程的内核处理网络流量。代理把标签转换成身份，依据身份写入映射表，并在各个 veth 和隧道设备上加载经过验证的小程序。数据包带着 Pod 身份穿过隧道，接收方只需查一次哈希表就能判断是否放行。Pod 换了 Node 也无需重写基于身份的策略。访问 Service 同样可以通过查表完成，有时甚至发生在生成数据包之前。",
     facts: [
       ["代理", "监听 · 编译 · 写入映射表"],
       ["内核", "判定 · 隧道封装 · 地址改写 · 丢包"],

@@ -65,7 +65,7 @@ export function metaFor(route: Route): Meta {
   if (route.page === "library") {
     return {
       title: `Kubernetes 交互课程 · ${SITE}`,
-      description: `通过 ${LESSONS.length} 节中文交互课程学习 Kubernetes 网络、节点、控制平面、应用和安全。可以按主题筛选，或搜索课程和步骤。`,
+      description: `通过 ${LESSONS.length} 节中文交互课程学习 Kubernetes 网络、Node、Control Plane、应用和安全。可以按主题筛选，或搜索课程和步骤。`,
       url,
       canonical: url,
       type: "website",

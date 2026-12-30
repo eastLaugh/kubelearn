@@ -39,7 +39,7 @@ export const rollingUpdate: Lesson = {
     {
       title: "更换镜像",
       subtitle: "Pod 模板变化，哈希值也跟着变",
-      body: "kubectl 提交补丁，只改容器镜像这一个字段，把版本从 1.4.2 升到 1.5.0。Pod 模板变了，Deployment 的 generation 递增，模板也有了新的哈希值。Deployment 控制器发现现有的 ReplicaSet 都和新模板不匹配。",
+      body: "kubectl 提交补丁，只改容器镜像这一个字段，把版本从 1.4.2 升到 1.5.0。Pod 模板变了，Deployment 的 generation 递增，模板也有了新的哈希值。Deployment Controller 发现现有的 ReplicaSet 都和新模板不匹配。",
       facts: [
         ["镜像版本", "1.4.2 → 1.5.0"],
         ["generation", "1 → 2"],
@@ -60,16 +60,16 @@ export const rollingUpdate: Lesson = {
         }),
         ev({
           id: "u2", at: 6, src: API, dst: "deployment ctrl", layer: "control", size: "1.3 KB", title: "模板发生变化", path: ["api", "web-deploy"],
-          says: "Deployment 控制器发现 Pod 模板有变，需要创建新的 Pod。",
+          says: "Deployment Controller 发现 Pod 模板有变，需要创建新的 Pod。",
           info: "WATCH MODIFIED Deployment web · 新哈希 7b5d4c9f6",
-          decoded: [sec("Deployment 控制器", [["pod-template-hash", "6f7c9d8b4 → 7b5d4c9f6", true], ["匹配的 ReplicaSet", "暂无"], ["旧 ReplicaSet", `${OLD} · 3 个 Pod`]])],
+          decoded: [sec("Deployment Controller", [["pod-template-hash", "6f7c9d8b4 → 7b5d4c9f6", true], ["匹配的 ReplicaSet", "暂无"], ["旧 ReplicaSet", `${OLD} · 3 个 Pod`]])],
         }),
       ],
     },
     {
       title: "先多建一个副本",
       subtitle: "第二个 ReplicaSet 出现了",
-      body: "Deployment 控制器为新模板创建 ReplicaSet。能一次换几个 Pod，取决于更新策略。3 个副本的 25% 是 0.75。maxSurge 向上取整为 1，允许额外运行 1 个 Pod。正在终止的 Pod 不计入这个上限。maxUnavailable 向下取整为 0，要等新 Pod 就绪后才能移除旧 Pod。第一个新 Pod 被调度到 node-1。",
+      body: "Deployment Controller 为新模板创建 ReplicaSet。能一次换几个 Pod，取决于更新策略。3 个副本的 25% 是 0.75。maxSurge 向上取整为 1，允许额外运行 1 个 Pod。正在终止的 Pod 不计入这个上限。maxUnavailable 向下取整为 0，要等新 Pod 就绪后才能移除旧 Pod。第一个新 Pod 被调度到 node-1。",
       facts: [
         ["maxSurge", "3 × 25%，向上取整为 1"],
         ["maxUnavailable", "3 × 25%，向下取整为 0"],
@@ -82,21 +82,21 @@ export const rollingUpdate: Lesson = {
       events: [
         ev({
           id: "u3", at: 10, src: "deployment ctrl", dst: API, layer: "api", size: "1.4 KB", title: "新建 ReplicaSet", path: ["web-deploy", "web-rs2"],
-          says: "Deployment 控制器为新版本创建第二个 ReplicaSet，先把副本数设为 1。",
+          says: "Deployment Controller 为新版本创建第二个 ReplicaSet，先把副本数设为 1。",
           info: `POST …/replicasets  ${NEW} replicas=1`,
           res: { "web-rs2": { kind: "replicaset", name: "ReplicaSet …c9f6", sub: "期望 1 个 · v1.5.0", state: "creating" } },
           decoded: [sec("请求体 · ReplicaSet", [["metadata.name", NEW], ["spec.replicas", "1", true], ["labels.pod-template-hash", "7b5d4c9f6"]]), sec("副本数限制", [["Pod 数量上限", "3 + 1 个额外副本 = 4"], ["最少就绪数", "3 − 0 = 3"]])],
         }),
         ev({
           id: "u4", at: 15, src: "replicaset ctrl", dst: API, layer: "api", size: "2.3 KB", title: "创建 Pod", path: ["web-rs2", "web-rs2"],
-          says: "ReplicaSet 控制器据此创建 1 个新 Pod。",
+          says: "ReplicaSet Controller 据此创建 1 个新 Pod。",
           info: `POST …/pods  ${NEW}-h4vzn`,
           res: { "web-rs2": { kind: "replicaset", name: "ReplicaSet …c9f6", sub: "1 个 Pod · v1.5" } },
           decoded: [sec("请求体 · Pod", [["metadata.name", `${NEW}-h4vzn`], ["image", "…/web:1.5.0"], ["status.phase", "Pending"]])],
         }),
         ev({
-          id: "u5", at: 40, src: "kube-scheduler", dst: API, layer: "api", size: "0.3 KB", title: "绑定节点", path: ["sched", "api"],
-          says: "调度器将新 Pod 分配给 node-1。",
+          id: "u5", at: 40, src: "kube-scheduler", dst: API, layer: "api", size: "0.3 KB", title: "绑定 Node", path: ["sched", "api"],
+          says: "Scheduler 将新 Pod 分配给 node-1。",
           info: `POST …/pods/${NEW}-h4vzn/binding → node-1`,
           res: { "web-rs2": { kind: "replicaset", name: "ReplicaSet …c9f6", sub: "1 个 Pod · 位于 node-1" } },
           decoded: [sec("请求体 · Binding", [["target.name", "node-1", true], ["原因", "node-1 上的 web Pod 较少"]])],
@@ -146,7 +146,7 @@ export const rollingUpdate: Lesson = {
     {
       title: "移除一个旧副本",
       subtitle: "旧 ReplicaSet 开始缩容",
-      body: "新 Pod 就绪后，共有 4 个就绪的 Pod，超出目标 1 个。Deployment 控制器把旧 ReplicaSet 从 3 个副本缩到 2 个。ReplicaSet 控制器挑选要删除的 Pod，优先选未就绪的，再看哪个节点上的 web Pod 更集中，然后优先选刚刚就绪的。这次选中了 node-2 上的一个 Pod。它被标记为待删除，随即从可用端点中移除。",
+      body: "新 Pod 就绪后，共有 4 个就绪的 Pod，超出目标 1 个。Deployment Controller 把旧 ReplicaSet 从 3 个副本缩到 2 个。ReplicaSet Controller 挑选要删除的 Pod，优先选未就绪的，再看哪个 Node 上的 web Pod 更集中，然后优先选刚刚就绪的。这次选中了 node-2 上的一个 Pod。它被标记为待删除，随即从可用端点中移除。",
       facts: [
         ["旧副本数", "3 → 2"],
         ["删除对象", `node-2 上的 ${OLD}-p8m4z`],
@@ -165,10 +165,10 @@ export const rollingUpdate: Lesson = {
         }),
         ev({
           id: "u11", at: 11140, src: "replicaset ctrl", dst: API, layer: "api", size: "0.2 KB", title: "删除 Pod", path: ["web-rs", "node2"],
-          says: "ReplicaSet 控制器请求删除 node-2 上的一个旧 Pod。",
+          says: "ReplicaSet Controller 请求删除 node-2 上的一个旧 Pod。",
           info: `DELETE …/pods/${OLD}-p8m4z`,
           decoded: [sec("产生的变化", [["metadata.deletionTimestamp", "已设置", true], ["deletionGracePeriodSeconds", "30", true]])],
-          note: "这里的删除分两步。API 服务器先给 Pod 加上删除标记，等 kubelet 确认容器已经停止后，Pod 对象才会消失。",
+          note: "这里的删除分两步。API Server 先给 Pod 加上删除标记，等 kubelet 确认容器已经停止后，Pod 对象才会消失。",
         }),
         ev({
           id: "u12", at: 11152, src: "endpointslice ctrl", dst: API, layer: "api", size: "0.8 KB", title: "停止转发流量", path: ["kcm", "web-svc"],
@@ -182,7 +182,7 @@ export const rollingUpdate: Lesson = {
     {
       title: "优雅终止",
       subtitle: "执行 preStop、接收 SIGTERM，最后退出",
-      body: "放大看 node-2。kubelet 发现删除标记，开始关闭 Pod。与此同时，各节点上的 kube-proxy 也在移除相应的转发规则。两件事没有固定的完成顺序。这里的 preStop 钩子先等 5 秒，给规则更新留出时间，但不会确认更新是否完成。随后 kubelet 让运行时发出 SIGTERM，应用处理完手头的请求后退出。如果应用一直忽略信号，30 秒的宽限期用完后就会收到 SIGKILL。",
+      body: "放大看 node-2。kubelet 发现删除标记，开始关闭 Pod。与此同时，各 Node 上的 kube-proxy 也在移除相应的转发规则。两件事没有固定的完成顺序。这里的 preStop 钩子先等 5 秒，给规则更新留出时间，但不会确认更新是否完成。随后 kubelet 让运行时发出 SIGTERM，应用处理完手头的请求后退出。如果应用一直忽略信号，30 秒的宽限期用完后就会收到 SIGKILL。",
       facts: [
         ["preStop", "sleep 5"],
         ["随后", "向 PID 1 发送 SIGTERM"],
@@ -201,9 +201,9 @@ export const rollingUpdate: Lesson = {
         }),
         ev({
           id: "u14", at: 11170, src: "kubelet · node-2", dst: `${OLD}-p8m4z`, layer: "node", size: " - ", title: "运行 preStop", path: ["n2.kubelet", "n2.podB"],
-          says: "先等 5 秒，给各节点留出停止转发流量的时间。这里没有确认机制。",
+          says: "先等 5 秒，给各 Node 留出停止转发流量的时间。这里没有确认机制。",
           info: "preStop: exec sleep 5",
-          decoded: [sec("lifecycle.preStop", [["exec", "sleep 5"], ["原因", "给各节点留出时间，从转发规则中移除 10.244.2.18"], ["能否确认更新", "无法确认，只是定时等待"]])],
+          decoded: [sec("lifecycle.preStop", [["exec", "sleep 5"], ["原因", "给各 Node 留出时间，从转发规则中移除 10.244.2.18"], ["能否确认更新", "无法确认，只是定时等待"]])],
         }),
         ev({
           id: "u15", at: 16170, src: "kubelet · node-2", dst: "containerd · node-2", layer: "node", size: "0.1 KB", title: "发送 SIGTERM", path: ["n2.kubelet", "n2.containerd"],
@@ -287,7 +287,7 @@ export const rollingUpdate: Lesson = {
     },
   ],
   timing: [
-    { value: "t1", label: "提交变更并创建新副本集", layer: "api", start: 0, duration: 40 },
+    { value: "t1", label: "提交变更并创建新 ReplicaSet", layer: "api", start: 0, duration: 40 },
     { value: "t2", label: "第 1 轮 · 新 Pod 启动", layer: "node", start: 40, duration: 1060 },
     { value: "t3", label: "第 1 轮 · 等待就绪", layer: "node", start: 1100, duration: 10010 },
     { value: "t4", label: "旧 Pod 关闭", layer: "drop", start: 11140, duration: 6880 },

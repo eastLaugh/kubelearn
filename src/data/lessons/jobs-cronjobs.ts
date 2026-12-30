@@ -31,7 +31,7 @@ export const jobsCronjobs: Lesson = {
     [FPOD]: "Pod",
   },
   overview: {
-    body: "有些 Pod 的任务就是运行一次，然后退出。前面的大部分例子都希望 Pod 持续运行，而 Job 把退出码 0 看作成功。报表查询写错时，控制器会按逐次翻倍的间隔重试，直到达到 backoffLimit 规定的上限。把 Job 模板放进 CronJob，控制器还可以按计划定时创建新的 Job。",
+    body: "有些 Pod 的任务就是运行一次，然后退出。前面的大部分例子都希望 Pod 持续运行，而 Job 把退出码 0 看作成功。报表查询写错时，Controller 会按逐次翻倍的间隔重试，直到达到 backoffLimit 规定的上限。把 Job 模板放进 CronJob，Controller 还可以按计划定时创建新的 Job。",
     facts: [
       ["Job", "report · completions 1 · parallelism 1"],
       ["重试", "backoffLimit 5 · restartPolicy Never"],
@@ -43,11 +43,11 @@ export const jobsCronjobs: Lesson = {
     {
       title: "怎样才算成功",
       subtitle: "一个本来就该退出的 Pod",
-      body: "Deployment 管理的应用容器退出后通常会被重新启动，而 Job 的 Pod 以退出码 0 结束，就算完成了一次任务。看这里的规约。completions 为 1 表示成功一次就够了，parallelism 为 1 表示一次只运行一个 Pod，backoffLimit 为 5 表示首次尝试后最多再重试五次。关键是 restartPolicy 设为 Never，这样容器失败后，kubelet 不会在原 Pod 里重启它。重试由 Job 控制器负责并计数。activeDeadlineSeconds 为 600，限制了整个任务的运行时长。",
+      body: "Deployment 管理的应用容器退出后通常会被重新启动，而 Job 的 Pod 以退出码 0 结束，就算完成了一次任务。看这里的规约。completions 为 1 表示成功一次就够了，parallelism 为 1 表示一次只运行一个 Pod，backoffLimit 为 5 表示首次尝试后最多再重试五次。关键是 restartPolicy 设为 Never，这样容器失败后，kubelet 不会在原 Pod 里重启它。重试由 Job Controller 负责并计数。activeDeadlineSeconds 为 600，限制了整个任务的运行时长。",
       facts: [
         ["完成次数", "1 · parallelism 1"],
         ["重试上限", "重试 5 次 · 总共尝试 6 次"],
-        ["重启策略", "Never · 由 Job 控制器负责重试"],
+        ["重启策略", "Never · 由 Job Controller 负责重试"],
         ["时间限制", "activeDeadlineSeconds 600 · TTL 3600"],
       ],
       view: "cluster",
@@ -65,13 +65,13 @@ export const jobsCronjobs: Lesson = {
         }),
         ev({
           id: "jb2", at: 6, src: API, dst: JC, layer: "control", size: "0.8 KB", title: "收到变更", path: ["api", "backup-job"],
-          says: "Job 控制器发现新任务，需要成功一次，目前还没有成功记录。",
+          says: "Job Controller 发现新任务，需要成功一次，目前还没有成功记录。",
           info: "WATCH ADDED Job default/report",
-          decoded: [sec("Job 控制器", [["期望数量", "成功 1 次"], ["active", "0"], ["下一步", "创建 1 个 Pod"]])],
+          decoded: [sec("Job Controller", [["期望数量", "成功 1 次"], ["active", "0"], ["下一步", "创建 1 个 Pod"]])],
         }),
         ev({
           id: "jb3", at: 24, src: JC, dst: API, layer: "api", size: "1.9 KB", title: "创建 Pod", path: ["backup-job", "node1"],
-          says: "控制器只创建一个 Pod，无需让它一直运行下去。",
+          says: "Controller 只创建一个 Pod，无需让它一直运行下去。",
           info: "POST /api/v1/namespaces/default/pods  report-5xk2p",
           res: { "backup-job": { kind: "job", name: "Job report", sub: "1 个 Pod 运行中 · 0 个完成" } },
           decoded: [sec("请求体 · Pod", [["metadata.name", POD], ["restartPolicy", "Never（从模板复制）"], ["status.phase", "Pending"]])],
@@ -116,14 +116,14 @@ export const jobsCronjobs: Lesson = {
           says: "kubelet 上报 Pod 已成功完成，不会再重启容器。",
           info: "PATCH …/pods/report-5xk2p/status  phase=Succeeded",
           decoded: [sec("状态补丁", [["status.phase", "Running → Succeeded", true], ["重启次数", "0 · Never 策略生效"]])],
-          note: "如果使用 OnFailure，失败时 kubelet 会在原 Pod 内重启容器，restartCount 增加，Pod 名称不变。这里使用 Never，每次重试都交给 Job 控制器。",
+          note: "如果使用 OnFailure，失败时 kubelet 会在原 Pod 内重启容器，restartCount 增加，Pod 名称不变。这里使用 Never，每次重试都交给 Job Controller。",
         }),
       ],
     },
     {
       title: "Job 完成",
       subtitle: "记录一次成功",
-      body: "Job 控制器监听 Pod 对象，看到 Succeeded 后更新 Job 状态。要求成功一次，实际成功一次，条件变为 Complete。这时距任务开始已过去 43.3 秒。Job 和已经结束的 Pod 都会保留，便于核对执行结果和读取日志。一小时后才由 TTL 控制器清理。",
+      body: "Job Controller 监听 Pod 对象，看到 Succeeded 后更新 Job 状态。要求成功一次，实际成功一次，条件变为 Complete。这时距任务开始已过去 43.3 秒。Job 和已经结束的 Pod 都会保留，便于核对执行结果和读取日志。一小时后才由 TTL Controller 清理。",
       facts: [
         ["成功次数", "1 / 1"],
         ["状态条件", "Complete=True"],
@@ -135,13 +135,13 @@ export const jobsCronjobs: Lesson = {
       events: [
         ev({
           id: "jb8", at: 43100, src: API, dst: JC, layer: "control", size: "0.5 KB", title: "获知执行成功", path: ["api", "backup-job"],
-          says: "Job 控制器收到 Pod 成功完成的消息。",
+          says: "Job Controller 收到 Pod 成功完成的消息。",
           info: "WATCH MODIFIED Pod report-5xk2p  phase=Succeeded",
           decoded: [sec("watch 事件流", [["type", "MODIFIED"], ["phase", "Succeeded"], ["计为", "完成 1 次"]])],
         }),
         ev({
           id: "jb9", at: 43300, src: JC, dst: API, layer: "api", size: "0.4 KB", title: "标为 Complete", path: ["kcm", "backup-job"],
-          says: "需要成功一次，现在已经达到。控制器把 Job 标为 Complete。",
+          says: "需要成功一次，现在已经达到。Controller 把 Job 标为 Complete。",
           info: "PATCH …/jobs/report/status  Complete",
           res: { "backup-job": { kind: "job", name: "Job report", sub: "Complete · 43.3 秒 · 保留 Pod" } },
           decoded: [sec("Job 状态", [["status.succeeded", "1", true], ["conditions[]", "type Complete · status True", true], ["startTime 到 completionTime", "0.7 s → 43.3 s"]])],
@@ -152,7 +152,7 @@ export const jobsCronjobs: Lesson = {
     {
       title: "任务失败时",
       subtitle: "延长重试间隔，最终停止尝试",
-      body: "三周后，凌晨 03:00 的一次任务带上了写错的 SQL，Pod 运行 3 秒就以退出码 1 失败。因为 restartPolicy 为 Never，kubelet 让这个 Pod 保持 Failed，Job 控制器等待 10 秒后另建一个全新的 Pod。每次失败后，间隔依次翻倍，分别是 10、20、40、80、160 秒。第六次失败时，失败次数超过 backoffLimit，Job 本身被标为 Failed。此时还没到 600 秒的总时限。",
+      body: "三周后，凌晨 03:00 的一次任务带上了写错的 SQL，Pod 运行 3 秒就以退出码 1 失败。因为 restartPolicy 为 Never，kubelet 让这个 Pod 保持 Failed，Job Controller 等待 10 秒后另建一个全新的 Pod。每次失败后，间隔依次翻倍，分别是 10、20、40、80、160 秒。第六次失败时，失败次数超过 backoffLimit，Job 本身被标为 Failed。此时还没到 600 秒的总时限。",
       facts: [
         ["首次失败", "3 秒后以退出码 1 结束"],
         ["退避间隔", "10、20、40、80、160 秒 · 逐次翻倍"],
@@ -184,7 +184,7 @@ export const jobsCronjobs: Lesson = {
         }),
         ev({
           id: "jb13", at: 73000, src: JC, dst: API, layer: "api", size: "1.9 KB", title: "重试时新建 Pod", path: ["nightly-job", "node1"],
-          says: "10 秒后，Job 控制器创建一个全新的 Pod，进行第二次尝试。",
+          says: "10 秒后，Job Controller 创建一个全新的 Pod，进行第二次尝试。",
           info: "POST …/pods  nightly-report-29921940-w9tnc",
           res: { "nightly-job": { kind: "job", name: "Job nightly-report", sub: "第 2 次 · 等待 10 秒后" } },
           decoded: [sec("退避等待", [["等待时间", "10 秒 · 每次失败翻倍，依次为 10、20、40、80、160 秒", true], ["失败", "1 ≤ backoffLimit 5"], ["新 Pod", "名称会变 · 计数保存在 Job 上"]])],
@@ -197,7 +197,7 @@ export const jobsCronjobs: Lesson = {
           res: { "nightly-job": { kind: "job", name: "Job nightly-report", sub: "第 3–6 次 · 等待时间翻倍" } },
           decoded: [sec("各次尝试的结果", [["第 3 次尝试 · +39 秒", "退出码 1"], ["第 4 次尝试 · +82 秒", "退出码 1"], ["第 5 次尝试 · +165 秒", "退出码 1"], ["第 6 次尝试 · +328 秒", "退出码 1 · failed = 6", true]])],
           pods: { node1: ["other", "v1", "v2"] },
-          note: "间隔翻倍和探针那一课类似。那里的 kubelet 在同一个 Pod 中反复重启容器，这里的 Job 控制器每次尝试都会创建新 Pod。",
+          note: "间隔翻倍和探针那一课类似。那里的 kubelet 在同一个 Pod 中反复重启容器，这里的 Job Controller 每次尝试都会创建新 Pod。",
         }),
         ev({
           id: "jb15", at: 389000, src: JC, dst: API, layer: "api", size: "0.4 KB", title: "Job 失败", path: ["kcm", "nightly-job"],
@@ -211,7 +211,7 @@ export const jobsCronjobs: Lesson = {
     {
       title: "定时执行",
       subtitle: "CronJob 按计划创建 Job",
-      body: "03:00 的 Job 从哪来？CronJob 控制器根据 schedule 中的 0 3 * * * 计算下一次执行时间，本例是每天 UTC 03:00，也可以通过 timeZone 指定时区。等时间一到，它就按模板创建一个 Job，名称带上计划执行时间距 Unix 纪元的分钟数。concurrencyPolicy 为 Forbid 时，若上一个 Job 仍在运行，就跳过这次并发执行。Replace 会删除旧任务再启动新任务，Allow 则允许两次任务同时运行。如果故障导致错过计划时间，startingDeadlineSeconds 决定最晚还能补跑到什么时候。",
+      body: "03:00 的 Job 从哪来？CronJob Controller 根据 schedule 中的 0 3 * * * 计算下一次执行时间，本例是每天 UTC 03:00，也可以通过 timeZone 指定时区。等时间一到，它就按模板创建一个 Job，名称带上计划执行时间距 Unix 纪元的分钟数。concurrencyPolicy 为 Forbid 时，若上一个 Job 仍在运行，就跳过这次并发执行。Replace 会删除旧任务再启动新任务，Allow 则允许两次任务同时运行。如果故障导致错过计划时间，startingDeadlineSeconds 决定最晚还能补跑到什么时候。",
       facts: [
         ["计划", "0 3 * * * · 本例用 UTC，可指定 timeZone"],
         ["Job 名称", "nightly-report-29921940 …"],
@@ -223,14 +223,14 @@ export const jobsCronjobs: Lesson = {
       events: [
         ev({
           id: "jb16", at: 390100, src: CC, dst: CC, layer: "control", size: " - ", title: "计划时间到", path: ["kcm", "backup-cj"],
-          says: "到达计算出的下一次执行时间，控制器开始处理。",
+          says: "到达计算出的下一次执行时间，Controller 开始处理。",
           info: "03:00 匹配 0 3 * * *",
           res: { "backup-cj": { kind: "cronjob", name: "CronJob nightly-report", sub: "0 3 * * * · Forbid", state: "creating" } },
-          decoded: [sec("CronJob 控制器", [["唤醒时间", "计算出下次执行时间，到点唤醒，无需轮询"], ["schedule", "0 3 * * * · 每天 03:00"], ["timeZone", "未设置 → UTC（从 1.27 起支持该字段）"], ["startingDeadlineSeconds", "未设置 · 设置后可跳过停机期间错过且已过期的任务"]])],
+          decoded: [sec("CronJob Controller", [["唤醒时间", "计算出下次执行时间，到点唤醒，无需轮询"], ["schedule", "0 3 * * * · 每天 03:00"], ["timeZone", "未设置 → UTC（从 1.27 起支持该字段）"], ["startingDeadlineSeconds", "未设置 · 设置后可跳过停机期间错过且已过期的任务"]])],
         }),
         ev({
           id: "jb17", at: 390200, src: CC, dst: API, layer: "api", size: "0.7 KB", title: "按计划创建一个 Job", path: ["backup-cj", "api"],
-          says: "控制器根据同一份模板为本次执行创建独立的 Job。",
+          says: "Controller 根据同一份模板为本次执行创建独立的 Job。",
           info: "POST …/jobs  nightly-report-29923380",
           res: { "backup-cj": { kind: "cronjob", name: "CronJob nightly-report", sub: "每到计划时间创建一个 Job" } },
           decoded: [sec("请求体 · Job", [["metadata.name", "nightly-report-29923380", true], ["模板", "完全相同 · completions 1 · backoffLimit 5 · Never"], ["ownerReferences", "CronJob/nightly-report"]])],
@@ -247,7 +247,7 @@ export const jobsCronjobs: Lesson = {
     {
       title: "清理任务",
       subtitle: "限制历史数量，设置保留时长",
-      body: "每天一个 Job，一年就是 365 个对象，需要定期清理。CronJob 控制器按照 successfulJobsHistoryLimit 3 和 failedJobsHistoryLimit 1，保留最近三次成功和一次失败记录，删除更早的 Job。删除 Job 还会级联删除它的 Pod。也可以在 Job 上设置 ttlSecondsAfterFinished。第一次任务设为 3600，所以完成一小时后，TTL 控制器会把 Job 和 Pod 一起删除。还要注意，这个时长是从任务结束后算的。如果没配 activeDeadlineSeconds，一个卡住的 Job 可能一直运行下去。",
+      body: "每天一个 Job，一年就是 365 个对象，需要定期清理。CronJob Controller 按照 successfulJobsHistoryLimit 3 和 failedJobsHistoryLimit 1，保留最近三次成功和一次失败记录，删除更早的 Job。删除 Job 还会级联删除它的 Pod。也可以在 Job 上设置 ttlSecondsAfterFinished。第一次任务设为 3600，所以完成一小时后，TTL Controller 会把 Job 和 Pod 一起删除。还要注意，这个时长是从任务结束后算的。如果没配 activeDeadlineSeconds，一个卡住的 Job 可能一直运行下去。",
       facts: [
         ["保留历史", "3 次成功 · 1 次失败"],
         ["级联删除", "删除 Job 时一并删除它的 Pod"],
@@ -259,7 +259,7 @@ export const jobsCronjobs: Lesson = {
       events: [
         ev({
           id: "jb19", at: 392000, src: CC, dst: API, layer: "api", size: "0.2 KB", title: "清理历史", path: ["backup-cj", "api"],
-          says: "成功记录超过了 3 条，CronJob 控制器删除最早的一条。",
+          says: "成功记录超过了 3 条，CronJob Controller 删除最早的一条。",
           info: "DELETE …/jobs/nightly-report-29916180",
           decoded: [sec("历史记录", [["successfulJobs", "4 > successfulJobsHistoryLimit 3"], ["已删除的对象", "nightly-report-29916180 及其 Pod（级联删除）", true], ["failedJobsHistoryLimit", "1"]])],
         }),
@@ -284,11 +284,11 @@ export const jobsCronjobs: Lesson = {
   ],
   summary: {
     title: "任务完成就退出",
-    body: "Job 的 Pod 完成工作后就应该结束，控制器关心的是成功了几次。失败时，本例中的控制器按不断翻倍的间隔创建新 Pod 重试，直到超过 backoffLimit。CronJob 在此基础上增加了定时执行的能力，每到计划时间就按模板创建一个新 Job，再用历史数量限制避免旧记录越积越多。",
+    body: "Job 的 Pod 完成工作后就应该结束，Controller 关心的是成功了几次。失败时，本例中的 Controller 按不断翻倍的间隔创建新 Pod 重试，直到超过 backoffLimit。CronJob 在此基础上增加了定时执行的能力，每到计划时间就按模板创建一个新 Job，再用历史数量限制避免旧记录越积越多。",
     facts: [
       ["成功", "退出码 0 → 43.3 秒后标为 Complete"],
       ["失败", "6 次尝试 · 约 5.5 分钟 · BackoffLimitExceeded"],
-      ["下一课", "RBAC 与服务账号"],
+      ["下一课", "RBAC 与 ServiceAccount"],
     ],
   },
 }

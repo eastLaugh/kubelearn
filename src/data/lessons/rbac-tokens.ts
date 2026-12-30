@@ -8,7 +8,7 @@ const POD = "report pod"
 export const rbacTokens: Lesson = {
   id: "rbac-tokens",
   lang: "zh-CN",
-  title: "RBAC 与服务账号",
+  title: "RBAC 与 ServiceAccount",
   subtitle: "谁能做什么",
   category: "security",
   seo: {
@@ -22,9 +22,9 @@ export const rbacTokens: Lesson = {
     [POD]: "Pod",
   },
   overview: {
-    body: "Pod 如何向 API 服务器证明自己的身份？RBAC 又怎样决定是否放行？容器内有一份 JWT 令牌文件，kubelet 负责定期更新。权限配置涉及三个对象，服务账号 ServiceAccount、角色 Role，以及把两者关联起来的 RoleBinding。每次请求都要经过检查。我们用同一个 Pod 读取两类资源，一次获准，一次被拒，看看相同的检查过程如何得出不同结果。",
+    body: "Pod 如何向 API Server 证明自己的身份？RBAC 又怎样决定是否放行？容器内有一份 JWT 令牌文件，kubelet 负责定期更新。ServiceAccount 是 Pod 使用的身份，Role 列出允许的操作，RoleBinding 把这些权限授给这个身份。每次请求都要经过检查。我们用同一个 Pod 读取两类资源，一次获准，一次被拒，看看相同的检查过程如何得出不同结果。",
     facts: [
-      ["ServiceAccount", "report-runner · default 命名空间"],
+      ["ServiceAccount", "report-runner · default Namespace"],
       ["令牌", "投射的 JWT · RS256 · 3607 秒"],
       ["Role", "report-reader · 对 deployments 执行 get、list、watch"],
       ["被拒绝", "secrets → 403 · 没有允许规则"],
@@ -33,23 +33,23 @@ export const rbacTokens: Lesson = {
   steps: [
     {
       title: "定义身份",
-      subtitle: "一个服务账号、一个角色、一条绑定",
-      body: "Pod 创建之前，它的身份就已经存在了，即 default 命名空间中名为 report-runner 的 ServiceAccount。名为 report-reader 的 Role 只对一种资源授予三项操作权限，允许对 deployments 执行 get、list 和 watch。名为 report-list 的 RoleBinding 把服务账号与角色关联起来。角色说明可以做什么，绑定说明把这些权限给谁。如果 Pod 没指定服务账号，就使用所在命名空间的 default 账号。",
+      subtitle: "ServiceAccount、Role 和 RoleBinding",
+      body: "Pod 创建之前，它的身份就已经存在了，即 default Namespace 中名为 report-runner 的 ServiceAccount。名为 report-reader 的 Role 只对一种资源授予三项操作权限，允许对 deployments 执行 get、list 和 watch。名为 report-list 的 RoleBinding 把 ServiceAccount 与角色关联起来。角色说明可以做什么，绑定说明把这些权限给谁。如果 Pod 没指定 ServiceAccount，就使用所在 Namespace 的 default 账号。",
       facts: [
-        ["ServiceAccount", "report-runner · default 命名空间"],
+        ["ServiceAccount", "report-runner · default Namespace"],
         ["Role", "report-reader · 可对 deployments 执行 get、list、watch"],
-        ["绑定", "report-list → 服务账号 report-runner"],
-        ["默认服务账号", "Pod 未指定账号时使用"],
+        ["绑定", "report-list → ServiceAccount report-runner"],
+        ["默认 ServiceAccount", "Pod 未指定账号时使用"],
       ],
       view: "cluster",
       focus: ["you", "api", "etcd"],
       events: [
         ev({
           id: "rb1", at: 0, src: "kubectl", dst: API, layer: "api", size: "0.9 KB", title: "提交三个对象", path: ["you", "api"],
-          says: "kubectl 创建服务账号、角色，以及把它们关联起来的绑定。",
+          says: "kubectl 创建 ServiceAccount、角色，以及把它们关联起来的绑定。",
           info: "POST ×3 · serviceaccounts, roles, rolebindings",
           decoded: [
-            sec("RBAC 对象", [["ServiceAccount", "report-runner"], ["Role", "report-reader（仅在命名空间内有效）"], ["RoleBinding", "report-list"]]),
+            sec("RBAC 对象", [["ServiceAccount", "report-runner"], ["Role", "report-reader（仅在 Namespace 内有效）"], ["RoleBinding", "report-list"]]),
             sec("Role · report-reader", [["rules[0].verbs", "[get list watch]", true], ["rules[0].resources", "[\"deployments\"]", true], ["rules[0].apiGroups", "[\"apps\"]"]]),
           ],
         }),
@@ -83,7 +83,7 @@ export const rbacTokens: Lesson = {
         }),
         ev({
           id: "rb4", at: 400, src: K1, dst: API, layer: "api", size: "0.4 KB", title: "申请令牌", path: ["n1.kubelet", "n1.api"],
-          says: "kubelet 请 API 服务器为这个账号签发短期令牌。",
+          says: "kubelet 请 API Server 为这个账号签发短期令牌。",
           info: "POST /api/v1/namespaces/default/serviceaccounts/report-runner/token",
           decoded: [sec("TokenRequest", [["expirationSeconds", "3607", true], ["audience", "https://10.0.0.10:6443"], ["绑定到", "Pod report-77b4c · uid 4c1e…"], ["返回内容", "已签名的 JWT"]])],
         }),
@@ -116,9 +116,9 @@ export const rbacTokens: Lesson = {
           info: "cat /var/run/secrets/kubernetes.io/serviceaccount/token → eyJhbGciOi…",
           decoded: [
             sec("JWT · 头部", [["alg", "RS256"], ["kid", "sa-signing-key-2026-3"], ["接下来", "用 ServiceAccount 签名密钥对 header.payload 生成的签名"]]),
-            sec("JWT · 载荷", [["iss", "https://10.0.0.10:6443"], ["sub", "system:serviceaccount:default:report-runner", true], ["aud", "[\"https://10.0.0.10:6443\"]"], ["iat", "1795320000"], ["warnafter", "1795323607 · iat + 3607 s", true], ["exp", "一年后 · API 服务器延长了有效期"]]),
+            sec("JWT · 载荷", [["iss", "https://10.0.0.10:6443"], ["sub", "system:serviceaccount:default:report-runner", true], ["aud", "[\"https://10.0.0.10:6443\"]"], ["iat", "1795320000"], ["warnafter", "1795323607 · iat + 3607 s", true], ["exp", "一年后 · API Server 延长了有效期"]]),
           ],
-          note: "有个兼容性细节。为让不会重新读取文件的旧客户端继续工作，默认配置下，API 服务器可能把这类自动挂载令牌的 exp 延至一年。超过 warnafter 仍在使用旧令牌时会记录警告。kubelet 仍会提前更新文件。",
+          note: "有个兼容性细节。为让不会重新读取文件的旧客户端继续工作，默认配置下，API Server 可能把这类自动挂载令牌的 exp 延至一年。超过 warnafter 仍在使用旧令牌时会记录警告。kubelet 仍会提前更新文件。",
         }),
         ev({
           id: "rb7", at: 520, src: POD, dst: API, layer: "api", size: "0.3 KB", title: "发出请求", path: ["node1", "api"],
@@ -131,7 +131,7 @@ export const rbacTokens: Lesson = {
     {
       title: "两道检查",
       subtitle: "先认证，再授权",
-      body: "API 服务器按顺序回答两个问题。第一，请求者是谁？用服务账号的验签密钥验证签名，确认令牌未过期，且受众包含当前服务器，就能认定主体是 system:serviceaccount:default:report-runner。第二，它能做这件事吗？RBAC 汇总当前命名空间里的 RoleBinding 和整个集群里的 ClusterRoleBinding，合并适用于该主体的授权规则。report-list 绑定到 report-reader，允许列出 deployments，于是服务器返回 Deployment 列表。",
+      body: "API Server 按顺序回答两个问题。第一，请求者是谁？用 ServiceAccount 的验签密钥验证签名，确认令牌未过期，且受众包含当前服务器，就能认定主体是 system:serviceaccount:default:report-runner。第二，它能做这件事吗？RBAC 汇总当前 Namespace 里的 RoleBinding 和整个集群里的 ClusterRoleBinding，合并适用于该主体的授权规则。report-list 绑定到 report-reader，允许列出 deployments，于是服务器返回 Deployment 列表。",
       facts: [
         ["身份认证", "签名 ✓ · exp ✓ · aud ✓"],
         ["主体", "system:serviceaccount:default:report-runner"],
@@ -145,13 +145,13 @@ export const rbacTokens: Lesson = {
           id: "rb8", at: 530, src: API, dst: API, layer: "api", size: " - ", title: "认证", path: ["api", "api"],
           says: "先确认令牌是否真实且仍然有效。检查通过。",
           info: "身份认证 · 校验 JWT 签名、exp 和 aud",
-          decoded: [sec("结果", [["签名", "有效 · kid 为 sa-signing-key-2026-3"], ["exp", "尚未到期"], ["aud", "本 API 服务器"], ["用户", "system:serviceaccount:default:report-runner", true], ["组", "system:serviceaccounts · system:serviceaccounts:default · system:authenticated"]])],
+          decoded: [sec("结果", [["签名", "有效 · kid 为 sa-signing-key-2026-3"], ["exp", "尚未到期"], ["aud", "本 API Server"], ["用户", "system:serviceaccount:default:report-runner", true], ["组", "system:serviceaccounts · system:serviceaccounts:default · system:authenticated"]])],
         }),
         ev({
           id: "rb9", at: 531, src: API, dst: API, layer: "api", size: " - ", title: "RBAC 授权", path: ["api", "api"],
-          says: "再确认这个主体能否列出当前命名空间的 Deployment。绑定授予了这项权限。",
+          says: "再确认这个主体能否列出当前 Namespace 的 Deployment。绑定授予了这项权限。",
           info: "鉴权 · RoleBinding report-list → Role report-reader → 允许",
-          decoded: [sec("RBAC 权限判定", [["请求主体", "system:serviceaccount:default:report-runner"], ["RoleBinding", "report-list（命名空间 default）"], ["Role 规则", "[get list watch] × [deployments.apps]", true], ["决策", "允许", true]])],
+          decoded: [sec("RBAC 权限判定", [["请求主体", "system:serviceaccount:default:report-runner"], ["RoleBinding", "report-list（Namespace default）"], ["Role 规则", "[get list watch] × [deployments.apps]", true], ["决策", "允许", true]])],
         }),
         ev({
           id: "rb10", at: 545, src: API, dst: POD, layer: "api", size: "2.8 KB", title: "200 OK", path: ["api", "node1"],
@@ -164,7 +164,7 @@ export const rbacTokens: Lesson = {
     {
       title: "拒绝访问",
       subtitle: "没有对应的允许规则",
-      body: "同一个 Pod 现在想列出命名空间中的 Secret。令牌依然有效，所以认证照常通过。授权却失败了。RBAC 检查适用于这个主体的所有绑定，只找到对 deployments 的 get、list、watch 权限，没有任何规则允许它读取 secrets。RBAC 只写允许规则，默认拒绝。规则没有先后顺序，也没有显式拒绝项。所有绑定授予的权限取并集，如果没有一项能允许这次操作，就返回 403，响应正文中会写明具体原因。",
+      body: "同一个 Pod 现在想列出 Namespace 中的 Secret。令牌依然有效，所以认证照常通过。授权却失败了。RBAC 检查适用于这个主体的所有绑定，只找到对 deployments 的 get、list、watch 权限，没有任何规则允许它读取 secrets。RBAC 只写允许规则，默认拒绝。规则没有先后顺序，也没有显式拒绝项。所有绑定授予的权限取并集，如果没有一项能允许这次操作，就返回 403，响应正文中会写明具体原因。",
       facts: [
         ["请求", "GET /api/v1/namespaces/default/secrets"],
         ["匹配规则", "无"],
@@ -198,10 +198,10 @@ export const rbacTokens: Lesson = {
     {
       title: "减少不必要的权限",
       subtitle: "按需挂载，按应用授权",
-      body: "可以从两个习惯开始。第一，不调用 Kubernetes API 的 Pod 设置 automountServiceAccountToken: false，这样就不会自动创建令牌文件，容器内也不会多出一份可能泄露的凭据。第二，每个应用使用独立的 ServiceAccount，只授予必要的 Role。所有未指定账号的 Pod 都会使用所在命名空间的 default 账号，授予它的权限也会被这些 Pod 共用。相同的绑定机制也适用于 User 和 Group。拥有相应权限的管理员还可以使用 kubectl --as 模拟指定身份，检查实际能执行哪些操作。",
+      body: "可以从两个习惯开始。第一，不调用 Kubernetes API 的 Pod 设置 automountServiceAccountToken: false，这样就不会自动创建令牌文件，容器内也不会多出一份可能泄露的凭据。第二，每个应用使用独立的 ServiceAccount，只授予必要的 Role。所有未指定账号的 Pod 都会使用所在 Namespace 的 default 账号，授予它的权限也会被这些 Pod 共用。相同的绑定机制也适用于 User 和 Group。拥有相应权限的管理员还可以使用 kubectl --as 模拟指定身份，检查实际能执行哪些操作。",
       facts: [
         ["自动挂载", "无需访问 API 时设为 false"],
-        ["每个应用一个账号", "避免共用命名空间的 default 账号"],
+        ["每个应用一个账号", "避免共用 Namespace 的 default 账号"],
         ["主体类型", "User · Group · ServiceAccount"],
         ["预查权限", "kubectl auth can-i --as（模拟身份）"],
       ],
@@ -234,7 +234,7 @@ export const rbacTokens: Lesson = {
   ],
   summary: {
     title: "每次请求都验证身份和权限",
-    body: "Pod 使用的 JWT 由 kubelet 申请、投射并定期刷新。它有有效期，并且绑定到具体 Pod。API 服务器在每次请求时验证令牌，再由 RBAC 检查该主体的所有绑定合起来是否允许它对目标资源执行指定操作。没有匹配的允许规则，就默认拒绝并返回 403。RBAC 不负责检查对象内部的配置。Deployment 中允许写入什么内容，要由后面的准入环节判断。",
+    body: "Pod 使用的 JWT 由 kubelet 申请、投射并定期刷新。它有有效期，并且绑定到具体 Pod。API Server 在每次请求时验证令牌，再由 RBAC 检查该主体的所有绑定合起来是否允许它对目标资源执行指定操作。没有匹配的允许规则，就默认拒绝并返回 403。RBAC 不负责检查对象内部的配置。Deployment 中允许写入什么内容，要由后面的准入环节判断。",
     facts: [
       ["身份凭据", "投射的 JWT · 请求 3607 秒 · 约 80% 时刷新"],
       ["授权", "仅允许规则 · 权限取并集 · 默认拒绝"],

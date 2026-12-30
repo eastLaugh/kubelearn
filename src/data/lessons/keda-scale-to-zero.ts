@@ -36,7 +36,7 @@ export const kedaScaleToZero: Lesson = {
     "kubelet · node-2": "node-2",
   },
   overview: {
-    body: "名为 worker 的 Deployment 从 RabbitMQ 的 jobs 队列中取任务。夜间大部分时间队列都是空的，默认的水平 Pod 自动扩缩器（HPA）却至少要保留一个副本，白白留着一个空闲的 worker。KEDA 能把它缩到零。它自己监看队列，任务到来时先把 Deployment 从零扩到一个副本，再通过外部指标 API 把队列长度提供给普通 HPA，由后者继续扩容。跟着这 30 个任务，看看从任务入队、队列清空到副本数回到零的全过程。",
+    body: "名为 worker 的 Deployment 从 RabbitMQ 的 jobs 队列中取任务。夜间大部分时间队列都是空的，默认的 Horizontal Pod Autoscaler（HPA） 却至少要保留一个副本，白白留着一个空闲的 worker。KEDA 能把它缩到零。它自己监看队列，任务到来时先把 Deployment 从零扩到一个副本，再通过外部指标 API 把队列长度提供给普通 HPA，由后者继续扩容。跟着这 30 个任务，看看从任务入队、队列清空到副本数回到零的全过程。",
     facts: [
       ["KEDA", "v2.21 · keda-operator, keda-metrics-apiserver"],
       ["触发器", "rabbitmq · jobs 队列 · 每个 worker 处理 10 条消息"],
@@ -116,7 +116,7 @@ export const kedaScaleToZero: Lesson = {
     {
       title: "激活工作负载",
       subtitle: "KEDA 负责从 0 到 1",
-      body: "06:00，结账服务发布了 30 个任务。下一次轮询时，Operator 看到了 30 条消息。数量超过激活阈值 0，触发器进入活跃状态，Operator 直接把 Deployment 从零扩到一个副本。这一步由 KEDA 完成。调度器把 Pod 放到 node-2，它启动后连接 RabbitMQ，取走第一个任务。",
+      body: "06:00，结账服务发布了 30 个任务。下一次轮询时，Operator 看到了 30 条消息。数量超过激活阈值 0，触发器进入活跃状态，Operator 直接把 Deployment 从零扩到一个副本。这一步由 KEDA 完成。Scheduler 把 Pod 放到 node-2，它启动后连接 RabbitMQ，取走第一个任务。",
       facts: [
         ["到达", "30 个任务"],
         ["激活条件", "30 > activationValue 0 → 已激活"],
@@ -157,7 +157,7 @@ export const kedaScaleToZero: Lesson = {
     {
       title: "HPA 接手",
       subtitle: "读取外部指标，算出副本数",
-      body: `HPA 控制器每 15 秒向 API 服务器查询一次指标 ${METRIC}。external.metrics.k8s.io 由 KEDA 的指标服务器提供，它通过 APIService 注册，API 服务器把请求转发给它。KEDA 指标服务器读取队列长度，现在是 28，然后把数字返回。目标是每个 Pod 平均对应 10 条消息，所以 HPA 算出 ceil(28 / 10) = 3，把 Deployment 扩到三个副本。`,
+      body: `HPA Controller 每 15 秒向 API Server 查询一次指标 ${METRIC}。external.metrics.k8s.io 由 KEDA 的指标服务器提供，它通过 APIService 注册，API Server 把请求转发给它。KEDA 指标服务器读取队列长度，现在是 28，然后把数字返回。目标是每个 Pod 平均对应 10 条消息，所以 HPA 算出 ceil(28 / 10) = 3，把 Deployment 扩到三个副本。`,
       facts: [
         ["API", "external.metrics.k8s.io/v1beta1 · 通过 APIService 注册"],
         ["提供方", "keda-metrics-apiserver"],
@@ -169,13 +169,13 @@ export const kedaScaleToZero: Lesson = {
       events: [
         ev({
           id: "kd10", at: 621000, src: HPA, dst: API, layer: "control", size: "0.3 KB", title: "请求指标", path: ["kcm", "api"],
-          says: "HPA 控制器像发起其他 API 请求一样，查询队列指标。",
+          says: "HPA Controller 像发起其他 API 请求一样，查询队列指标。",
           info: `GET /apis/external.metrics.k8s.io/v1beta1/namespaces/default/${METRIC}?labelSelector=scaledobject.keda.sh/name=worker`,
-          decoded: [sec("HPA 控制器", [["运行位置", "kube-controller-manager"], ["间隔", "15 s · --horizontal-pod-autoscaler-sync-period"], ["查询对象", "外部指标 API", true]])],
+          decoded: [sec("HPA Controller", [["运行位置", "kube-controller-manager"], ["间隔", "15 s · --horizontal-pod-autoscaler-sync-period"], ["查询对象", "外部指标 API", true]])],
         }),
         ev({
           id: "kd11", at: 621010, src: API, dst: MS, layer: "control", size: "0.3 KB", title: "转发给 KEDA", path: ["api", "node1"],
-          says: "API 服务器把请求转发到已注册该 API 组的 KEDA 指标服务器。",
+          says: "API Server 把请求转发到已注册该 API 组的 KEDA 指标服务器。",
           info: "APIService v1beta1.external.metrics.k8s.io → Service keda/keda-metrics-apiserver",
           decoded: [sec("聚合", [["APIService", "v1beta1.external.metrics.k8s.io", true], ["服务", "keda/keda-metrics-apiserver:443"], ["每个集群一个", "只能有一个适配器为 external.metrics.k8s.io 提供服务"]])],
           note: "同一版本的 external.metrics.k8s.io 只能由一个 APIService 提供。如果集群已经运行 Prometheus Adapter 等其他外部指标适配器，就得协调由谁提供这组 API。",
@@ -188,7 +188,7 @@ export const kedaScaleToZero: Lesson = {
         }),
         ev({
           id: "kd13", at: 621300, src: MS, dst: HPA, layer: "control", size: "0.4 KB", title: "返回 28", path: ["api", "kcm"],
-          says: "指标查询结果通过 API 服务器回到 HPA。",
+          says: "指标查询结果通过 API Server 回到 HPA。",
           info: `ExternalMetricValueList  ${METRIC} = 28`,
           decoded: [sec("items[0]", [["metricName", METRIC], ["值", "28", true], ["时间戳", "06:00:21"]])],
         }),

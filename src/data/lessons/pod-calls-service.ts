@@ -22,7 +22,7 @@ export const podCallsService: Lesson = {
     iptables: "node-1", "conntrack · node-1": "node-1",
   },
   overview: {
-    body: "在这个例子里，没有网卡持有 ClusterIP，也没有套接字绑定它。这个虚拟 IP 只出现在各节点内核的规则里。iptables 将它改写成真实的 Pod IP，conntrack 记住对应关系。客户端始终看不到究竟是哪个 Pod 回了包。",
+    body: "在这个例子里，没有网卡持有 ClusterIP，也没有套接字绑定它。这个虚拟 IP 只出现在各 Node 内核的规则里。iptables 将它改写成真实的 Pod IP，conntrack 记住对应关系。客户端始终看不到究竟是哪个 Pod 回了包。",
     facts: [
       ["服务", `web · ClusterIP ${VIP}:80`],
       ["端点", "10.244.1.12、10.244.2.17、10.244.2.18，端口均为 8080"],
@@ -34,7 +34,7 @@ export const podCallsService: Lesson = {
     {
       title: "连接虚拟 IP",
       subtitle: "域名解析到了一个没有绑定网卡的地址",
-      body: `${KQ9TW} 中的应用访问 http://web:80。kube-dns 返回 Service 的 ClusterIP ${VIP}，应用从端口 44872 向它发起连接。Pod 和节点上都没有网卡绑定这个地址。它只出现在 iptables 的匹配条件中。SYN 沿 Pod 的默认路由发往网桥网关，进入节点后才会遇到这些规则。`,
+      body: `${KQ9TW} 中的应用访问 http://web:80。kube-dns 返回 Service 的 ClusterIP ${VIP}，应用从端口 44872 向它发起连接。Pod 和 Node 上都没有网卡绑定这个地址。它只出现在 iptables 的匹配条件中。SYN 沿 Pod 的默认路由发往网桥网关，进入 Node 后才会遇到这些规则。`,
       facts: [
         ["域名", "web.default.svc.cluster.local"],
         ["解析结果", `${VIP}（ClusterIP）`],
@@ -49,7 +49,7 @@ export const podCallsService: Lesson = {
           says: "应用向集群 DNS 查询 web，得到 Service 的 ClusterIP。",
           info: "A? web.default.svc.cluster.local → 10.96.120.15",
           decoded: [sec("DNS", [["查询", "web.default.svc.cluster.local · A"], ["应答", `${VIP} · ttl 30`, true], ["耗时", "≈ 0.7 ms"]])],
-          note: "DNS 地址 10.96.0.10 本身也是 ClusterIP。刚才的查询也经过了 iptables 的 DNAT，被转给本节点上地址为 10.244.1.3 的 CoreDNS。",
+          note: "DNS 地址 10.96.0.10 本身也是 ClusterIP。刚才的查询也经过了 iptables 的 DNAT，被转给本机上地址为 10.244.1.3 的 CoreDNS。",
         }),
         ev({
           id: "sv2", at: 0.7, src: KQ9TW, dst: KQ9TW, layer: "net", size: "74 B", title: "向虚拟 IP 发送 SYN", path: ["n1.podA", "n1.podA"],
@@ -62,7 +62,7 @@ export const podCallsService: Lesson = {
           says: "Pod 的路由表里没有更具体的路由，SYN 按默认路由交给网桥，目标仍是虚拟 IP。",
           info: "默认经 10.244.1.1 · 没有网卡持有 10.96.120.15",
           frame: [layer("Ethernet", "目标 MAC 为网桥的地址", 14), layer("IPv4", `10.244.1.12 → ${VIP}`, 20), layer("TCP", "44872 → 80 [SYN]", 40)],
-          decoded: [sec("核对实际情况", [["Pod 路由", "default via 10.244.1.1 dev eth0"], ["节点 IP 地址", "10.0.1.11, 10.244.1.1, 10.244.1.0 …"], [VIP, "所有网卡上都没有 · 只存在于 iptables 中", true]])],
+          decoded: [sec("核对实际情况", [["Pod 路由", "default via 10.244.1.1 dev eth0"], ["Node IP 地址", "10.0.1.11, 10.244.1.1, 10.244.1.0 …"], [VIP, "所有网卡上都没有 · 只存在于 iptables 中", true]])],
         }),
       ],
     },
@@ -95,7 +95,7 @@ export const podCallsService: Lesson = {
     {
       title: "逐条匹配规则",
       subtitle: "匹配服务、挑选后端、改写地址、记录映射",
-      body: "回到 SYN。它从网桥进入节点的网络命名空间，内核先查 nat 表，再决定路由。KUBE-SERVICES 匹配目标 10.96.120.15:80，跳转到 KUBE-SVC-QD4FJ…。三个后端被选中的概率相同，这次命中第 3 条规则，选中 node-2 的 10.244.2.18:8080。DNAT 改写目标地址。集群内 Pod IP 可直接路由，所以源地址仍是 10.244.1.12。conntrack 记下这次转换。",
+      body: "回到 SYN。它从网桥进入 Node 的网络命名空间，内核先查 nat 表，再决定路由。KUBE-SERVICES 匹配目标 10.96.120.15:80，跳转到 KUBE-SVC-QD4FJ…。三个后端被选中的概率相同，这次命中第 3 条规则，选中 node-2 的 10.244.2.18:8080。DNAT 改写目标地址。集群内 Pod IP 可直接路由，所以源地址仍是 10.244.1.12。conntrack 记下这次转换。",
       facts: [
         ["匹配条件", `dst ${VIP} dpt:80`],
         ["选中", "规则 3 → 10.244.2.18:8080"],
@@ -107,7 +107,7 @@ export const podCallsService: Lesson = {
       events: [
         ev({
           id: "sv6", at: 0.74, src: "cni0 · node-1", dst: "iptables", layer: "net", size: "74 B", title: "PREROUTING", path: ["n1.cni0", "n1.iptables"],
-          says: "SYN 从网桥进入节点的网络命名空间，内核在选路前先查 nat 表。",
+          says: "SYN 从网桥进入 Node 的网络命名空间，内核在选路前先查 nat 表。",
           info: "nat PREROUTING → 命中 KUBE-SERVICES",
           decoded: [sec("依次匹配 nat 表中的规则", [["PREROUTING", "-j KUBE-SERVICES"], ["KUBE-SERVICES", `dst ${VIP} dpt:80 → 跳转`, true], ["链", "KUBE-SVC-QD4FJ…"]])],
         }),
@@ -124,7 +124,7 @@ export const podCallsService: Lesson = {
           frame: [layer("Ethernet", "下一跳 flannel.1", 14), layer("IPv4", "10.244.1.12 → 10.244.2.18", 20), layer("TCP", "44872 → 8080 [SYN]", 40)],
           decoded: [
             sec("IPv4 + TCP · 改写前 → 改写后", [["目标地址", `${VIP}:80 → 10.244.2.18:8080`, true], ["源地址", "10.244.1.12:44872 · 未改变"]]),
-            sec("连接跟踪 · NEW", [["表项", "44872 ↔ VIP:80 ⇋ 10.244.2.18:8080", true], ["表项所在节点", "node-1 · 执行地址改写的地方"]]),
+            sec("连接跟踪 · NEW", [["表项", "44872 ↔ VIP:80 ⇋ 10.244.2.18:8080", true], ["表项所在 Node", "node-1 · 执行地址改写的地方"]]),
           ],
           note: "Pod IP 在集群内可路由，这里无需 SNAT。但响应必须经过 node-1，因为只有它保存了这条连接的转换记录。",
         }),
@@ -132,7 +132,7 @@ export const podCallsService: Lesson = {
     },
     {
       title: "普通的 Pod 间通信",
-      subtitle: "沿用上一课的跨节点路径",
+      subtitle: "沿用上一课的跨 Node 路径",
       body: "目标变成 10.244.2.18:8080 后，包就走上一课的路径。node-1 将它路由到 flannel.1，按 VNI 1 封装进发往 UDP 8472 的包。node-2 解封装，经 cni0 和 veth 交给 p8m4z。服务端接受连接，看到客户端地址为 10.244.1.12:44872，完全看不到虚拟 IP。",
       facts: [
         ["当前地址", "10.244.1.12 → 10.244.2.18:8080"],
@@ -150,7 +150,7 @@ export const podCallsService: Lesson = {
         }),
         ev({
           id: "sv10", at: 0.77, src: "node-1", dst: "node-2", layer: "net", size: "124 B", title: "经过隧道", path: ["node1", "node2"],
-          says: "两个节点之间传输的是一个 UDP 包。",
+          says: "两个 Node 之间传输的是一个 UDP 包。",
           info: "UDP 10.0.1.11:52301 → 10.0.1.12:8472 [内层 SYN → 10.244.2.18:8080]",
           frame: [
             layer("Ethernet", "外层 MAC 地址", 14), layer("IPv4", "10.0.1.11 → 10.0.1.12", 20), layer("UDP", "52301 → 8472", 8), layer("VXLAN", "VNI 1", 8),
@@ -196,7 +196,7 @@ export const podCallsService: Lesson = {
         }),
         ev({
           id: "sv14", at: 1.55, src: "conntrack · node-1", dst: "conntrack · node-1", layer: "net", size: " - ", title: "撤销 DNAT", path: ["node1", "node1"],
-          says: "conntrack 识别出这条连接，内核在包离开节点前把源地址换回虚拟 IP。",
+          says: "conntrack 识别出这条连接，内核在包离开 Node 前把源地址换回虚拟 IP。",
           info: "识别回包 · 源地址 10.244.2.18:8080 → 10.96.120.15:80",
           decoded: [sec("改写前 → 改写后", [["源地址", "10.244.2.18:8080 → 10.96.120.15:80", true], ["目标地址", "10.244.1.12:44872 · 未改变"]])],
         }),
@@ -229,9 +229,9 @@ export const podCallsService: Lesson = {
         }),
         ev({
           id: "sv17", at: 1.75, src: "kube-proxy", dst: "iptables", layer: "control", size: " - ", title: "kube-proxy 只写规则", path: ["n1.iptables", "n1.iptables"],
-          says: "包不经过 kube-proxy。node-2 上也有同样的规则，所以从各节点都能访问这个虚拟 IP。",
-          info: "流量不经过 kube-proxy · 每个节点均有这些规则链",
-          decoded: [sec("各组件的分工", [["kube-proxy", "监听变化 → 写入规则"], ["内核", "对每个包执行匹配、改写和转发"], ["覆盖的节点", "所有节点，各自独立处理"]])],
+          says: "包不经过 kube-proxy。node-2 上也有同样的规则，所以从各 Node 都能访问这个虚拟 IP。",
+          info: "流量不经过 kube-proxy · 每个 Node 均有这些规则链",
+          decoded: [sec("各组件的分工", [["kube-proxy", "监听变化 → 写入规则"], ["内核", "对每个包执行匹配、改写和转发"], ["覆盖的 Node", "所有 Node，各自独立处理"]])],
         }),
       ],
     },
@@ -246,9 +246,9 @@ export const podCallsService: Lesson = {
   ],
   summary: {
     title: "虚拟 IP 如何保持一致",
-    body: "kube-proxy 写好规则后，转发就交给了内核。在这里，ClusterIP 是规则的匹配条件。内核在选路前把 SYN 的目标改成 Pod 地址，conntrack 保存映射，确保返回时源地址能恢复成 ClusterIP。每个节点都有同样的规则，因此在集群各处都能使用这个虚拟 IP。",
+    body: "kube-proxy 写好规则后，转发就交给了内核。在这里，ClusterIP 是规则的匹配条件。内核在选路前把 SYN 的目标改成 Pod 地址，conntrack 保存映射，确保返回时源地址能恢复成 ClusterIP。每个 Node 都有同样的规则，因此在集群各处都能使用这个虚拟 IP。",
     facts: [
-      ["规则", "各节点都有 KUBE-SERVICES · 等概率分流"],
+      ["规则", "各 Node 都有 KUBE-SERVICES · 等概率分流"],
       ["客户端所见", "响应来自 10.96.120.15:80，后端不可见"],
       ["下一课", "集群内的 DNS"],
     ],

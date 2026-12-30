@@ -13,7 +13,7 @@ export const startingAContainer: Lesson = {
   id: "starting-a-container",
   lang: "zh-CN",
   title: "启动一个容器",
-  subtitle: "命名空间与 cgroups",
+  subtitle: "Linux namespace 与 cgroups",
   category: "node",
   seo: {
     title: "容器如何启动，命名空间和 cgroups 做了什么",
@@ -38,7 +38,7 @@ export const startingAContainer: Lesson = {
     {
       title: "准备 OCI 运行包",
       subtitle: "进程配置和镜像层",
-      body: `进入 node-2。kubelet 已经拉好镜像并启动沙箱，现在请 containerd 创建应用容器。containerd 找到镜像对应的 OCI 配置，把各镜像层的摘要列表交给快照管理器。最终得到一个 OCI 运行包，包含根文件系统目录 rootfs 和一份准确描述进程如何启动的 config.json。`,
+      body: `进入 node-2。kubelet 已经拉好镜像并启动沙箱，现在请 containerd 创建应用容器。containerd 找到镜像对应的 OCI 配置，把各镜像层的摘要列表交给 Snapshotter。最终得到一个 OCI 运行包，包含根文件系统目录 rootfs 和一份准确描述进程如何启动的 config.json。`,
       facts: [
         ["请求", "CreateContainer (CRI gRPC)"],
         ["镜像", "sha256:41d0c8… · 5 层"],
@@ -55,9 +55,9 @@ export const startingAContainer: Lesson = {
         }),
         ev({
           id: "cx2", at: 4, src: CONTAINERD, dst: SNAP, layer: "node", size: " - ", title: "准备快照", path: ["n2.containerd", "n2.containerd"],
-          says: "containerd 的快照管理器把镜像的五层合成一棵目录树。",
+          says: "containerd 的 Snapshotter 把镜像的五层合成一棵目录树。",
           info: "Prepare key=c9b2… parent=← 5 层中的第 5 层",
-          decoded: [sec("快照管理器（snapshotter）", [["层数", "5 层，都已在拉取时写入磁盘"], ["叠放顺序", "sha256:9a41… → … → sha256:0b7c…", true], ["输出", "合并成一个目录（见下一步）"]])],
+          decoded: [sec("Snapshotter", [["层数", "5 层，都已在拉取时写入磁盘"], ["叠放顺序", "sha256:9a41… → … → sha256:0b7c…", true], ["输出", "合并成一个目录（见下一步）"]])],
           note: "镜像的每一层都不可修改，可以共享。用同一镜像创建两个容器，二者共用五个只读层，各自再有一个私有的可写层。",
         }),
       ],
@@ -84,7 +84,7 @@ export const startingAContainer: Lesson = {
       ],
     },
     {
-      title: "命名空间",
+      title: "Linux 命名空间",
       subtitle: "clone() 如何改变进程能看到的内容",
       body: `containerd 把运行包交给 OCI 运行时 runc。runc 调用 clone() 时带上一组选项，新进程就看不到宿主机的 PID 树和挂载表了。另有三种命名空间刻意沿用现成的。沙箱的 pause 容器已经持有网络、IPC 和 UTS 命名空间，runc 用 setns() 加入它们。因此同一个 Pod 里的容器共用一块 eth0、一个 localhost 和同一个主机名。`,
       facts: [
@@ -112,7 +112,7 @@ export const startingAContainer: Lesson = {
           id: "cx6", at: 31, src: RUNTIME, dst: RUNTIME, layer: "node", size: " - ", title: "切换根目录", path: ["n2.podA", "n2.podA"],
           says: "pivot_root 把新挂载表的根切换到 overlayfs，进程就看不到宿主机原来的文件系统了。",
           info: "pivot_root(\"/\") → 卸载旧根目录",
-          decoded: [sec("挂载命名空间", [["之前", "根目录是节点文件系统"], ["之后", "根目录切换到 OverlayFS 合并目录", true], ["可见内容", "/app、/etc、/dev（由 runc 准备）"]])],
+          decoded: [sec("挂载命名空间", [["之前", "根目录是 Node 文件系统"], ["之后", "根目录切换到 OverlayFS 合并目录", true], ["可见内容", "/app、/etc、/dev（由 runc 准备）"]])],
         }),
       ],
     },
@@ -143,7 +143,7 @@ export const startingAContainer: Lesson = {
       body: `现在 runc 通过 exec 启动应用。在自己的 PID 命名空间里，它是第一个进程，编号为 1，容器停止信号通常就发给它。在宿主机上，它是编号为 8412 的普通 /app/server 进程，用 ps 就能看到。两个编号都对，只是观察它的命名空间不同。它与沙箱共享网络命名空间，因此地址为 10.244.2.17 的 eth0 早已配置好。`,
       facts: [
         ["容器内 PID", "1（自己的命名空间）"],
-        ["宿主机 PID", "8412（节点的命名空间）"],
+        ["宿主机 PID", "8412（Node 的命名空间）"],
         ["监听地址", "0.0.0.0:8080 · eth0 10.244.2.17"],
       ],
       view: "pod",
@@ -159,7 +159,7 @@ export const startingAContainer: Lesson = {
           id: "cx9", at: 80, src: POD, dst: "eth0 · Pod", layer: "net", size: "0.2 KB", title: "绑定 8080 端口", path: ["p.app", "p.eth0"],
           says: "应用在共享网络中绑定端口。执行 exec 约 40 ms 后，它就能提供服务了。",
           info: "listen(0.0.0.0:8080) · 监听队列长度 128",
-          decoded: [sec("套接字", [["绑定", "0.0.0.0:8080"], ["网络接口", "eth0 · 10.244.2.17（CNI 在创建沙箱时分配）"], ["localhost", "与本 Pod 内的所有边车共享"]])],
+          decoded: [sec("套接字", [["绑定", "0.0.0.0:8080"], ["网络接口", "eth0 · 10.244.2.17（CNI 在创建沙箱时分配）"], ["localhost", "与本 Pod 内的所有 Sidecar 共享"]])],
           note: "pause 持有网络命名空间，自己几乎不使用网络。它一直休眠，保留 eth0，这样即使应用容器重启，Pod 的 IP 也能保持不变。",
         }),
       ],
@@ -167,9 +167,9 @@ export const startingAContainer: Lesson = {
     {
       title: "共享内核",
       subtitle: "容器隔离的边界",
-      body: "这个节点上的所有容器都运行在同一个内核上。命名空间限制进程能看到什么，cgroup 限制能用多少资源。还有两种机制限制进程可以要求内核做什么。一是 Linux 权能，本例移除了 CAP_SYS_ADMIN、CAP_NET_ADMIN 等。二是 seccomp 系统调用过滤器。Linux 有三百多种系统调用，RuntimeDefault 配置会禁用其中数十种。这个 Pod 在 securityContext 中显式启用了它，未配置默认过滤的集群可能会让容器以 Unconfined 方式运行。PID 1 退出时，容器随之结束，内核清理其余进程。",
+      body: "这个 Node 上的所有容器都运行在同一个内核上。命名空间限制进程能看到什么，cgroup 限制能用多少资源。还有两种机制限制进程可以要求内核做什么。一是 Linux 权能，本例移除了 CAP_SYS_ADMIN、CAP_NET_ADMIN 等。二是 seccomp 系统调用过滤器。Linux 有三百多种系统调用，RuntimeDefault 配置会禁用其中数十种。这个 Pod 在 securityContext 中显式启用了它，未配置默认过滤的集群可能会让容器以 Unconfined 方式运行。PID 1 退出时，容器随之结束，内核清理其余进程。",
       facts: [
-        ["共享", "一个内核 · 一个调度器"],
+        ["共享", "一个内核 · 一个 Scheduler"],
         ["权能", "已移除 SYS_ADMIN、NET_ADMIN 等"],
         ["seccomp", "RuntimeDefault · 禁用数十种系统调用"],
         ["退出", "PID 1 退出 → 容器结束"],

@@ -25,7 +25,7 @@ export const requestFindsPod: Lesson = {
     body: "访客打开网站时，浏览器发出的第一个数据包怎样才能到达容器？去程中，地址被改写了三次，整个包还被封装过一次。回程中，这些变化会一一撤销，访客察觉不到集群内部的转发过程。",
     facts: [
       ["服务", "web · 类型 LoadBalancer · 端口 80 → 8080"],
-      ["NodePort", "每个节点的 30080 端口"],
+      ["NodePort", "每个 Node 的 30080 端口"],
       ["端点", "10.244.1.12, 10.244.2.17, 10.244.2.18"],
       ["网络", "flannel 使用 VXLAN，kube-proxy 使用 iptables 模式"],
     ],
@@ -34,7 +34,7 @@ export const requestFindsPod: Lesson = {
     {
       title: "查找服务地址",
       subtitle: "DNS 把域名解析成 IP",
-      body: "访客的浏览器先向 DNS 解析器查询 shop.example.com 的 IP，得到 203.0.113.50。这个地址属于 Kubernetes 为 web 服务创建的云负载均衡器。节点和 Pod 各有自己的地址。",
+      body: "访客的浏览器先向 DNS 解析器查询 shop.example.com 的 IP，得到 203.0.113.50。这个地址属于 Kubernetes 为 Service web 创建的云负载均衡器。Node 和 Pod 各有自己的地址。",
       facts: [
         ["查询", "A? shop.example.com"],
         ["应答", "203.0.113.50（负载均衡器）"],
@@ -82,11 +82,11 @@ export const requestFindsPod: Lesson = {
       ],
     },
     {
-      title: "转发到节点",
+      title: "转发到 Node",
       subtitle: "负载均衡器选中 node-1",
-      body: "这个负载均衡器只知道有哪些节点，并不知道 Pod 在哪里。它检查每个节点上该服务的 NodePort 端口 30080，选中健康的 node-1，把包的目标改为 10.0.1.11:30080。源地址仍是访客的 IP。",
+      body: "这个负载均衡器只知道有哪些 Node，并不知道 Pod 在哪里。它检查每个 Node 上该 Service 的 NodePort 端口 30080，选中健康的 node-1，把包的目标改为 10.0.1.11:30080。源地址仍是访客的 IP。",
       facts: [
-        ["健康节点", "node-1, node-2"],
+        ["健康 Node", "node-1, node-2"],
         ["选中", "node-1"],
         ["新目标", "10.0.1.11:30080"],
       ],
@@ -94,15 +94,15 @@ export const requestFindsPod: Lesson = {
       focus: ["lb", "node1", "node2"],
       events: [
         ev({
-          id: "r4", at: 36, src: "load balancer", dst: "load balancer", layer: "net", size: " - ", title: "选择节点", path: ["lb", "lb"],
-          says: "负载均衡器检查节点的健康状况，选中了 node-1。",
+          id: "r4", at: 36, src: "load balancer", dst: "load balancer", layer: "net", size: " - ", title: "选择 Node", path: ["lb", "lb"],
+          says: "负载均衡器检查 Node 的健康状况，选中了 node-1。",
           info: "健康检查 · node-1 ✓ node-2 ✓ → node-1",
-          decoded: [sec("候选节点", [["node-1 · 10.0.1.11:30080", "健康"], ["node-2 · 10.0.1.12:30080", "健康"], ["选中节点", "node-1", true]])],
-          note: "这里设置了 externalTrafficPolicy: Cluster。即使某个节点上没有 web Pod，也能从它的 30080 端口接收流量。",
+          decoded: [sec("候选 Node", [["node-1 · 10.0.1.11:30080", "健康"], ["node-2 · 10.0.1.12:30080", "健康"], ["选中 Node", "node-1", true]])],
+          note: "这里设置了 externalTrafficPolicy: Cluster。即使某个 Node 上没有 web Pod，也能从它的 30080 端口接收流量。",
         }),
         ev({
           id: "r5", at: 36.2, src: "load balancer", dst: "node-1", layer: "net", size: "74 B", title: "转发到 NodePort", path: ["lb", "node1"],
-          says: "负载均衡器把包转发到 node-1 上为该服务分配的端口 30080。",
+          says: "负载均衡器把包转发到 node-1 上为该 Service 分配的端口 30080。",
           info: `SYN ${VISITOR} → 10.0.1.11:30080`,
           frame: [layer("Ethernet", "MAC 地址", 14), layer("IPv4", "198.51.100.7 → 10.0.1.11", 20), layer("TCP", "51514 → 30080 [SYN]", 40)],
           decoded: [sec("地址改写", [["目标 IP", "203.0.113.50 → 10.0.1.11", true], ["目标端口", "80 → 30080", true], ["src", `${VISITOR}（保留源地址）`]])],
@@ -112,7 +112,7 @@ export const requestFindsPod: Lesson = {
     {
       title: "匹配 kube-proxy 规则",
       subtitle: "内核选择 Pod 并改写地址",
-      body: "放大看 node-1。kube-proxy 事先根据 Service 和对应的 EndpointSlice 写好了 iptables 规则。数据包到达时，内核按规则从 3 个 web Pod 中随机选出一个，把目标地址改为这个 Pod 的 IP。由于 Pod 可能在其他节点上，内核还改写了源地址，确保响应会经过 node-1。",
+      body: "放大看 node-1。kube-proxy 事先根据 Service 和对应的 EndpointSlice 写好了 iptables 规则。数据包到达时，内核按规则从 3 个 web Pod 中随机选出一个，把目标地址改为这个 Pod 的 IP。由于 Pod 可能在其他 Node 上，内核还改写了源地址，确保响应会经过 node-1。",
       facts: [
         ["命中规则", "KUBE-NODEPORTS 中的 tcp dpt:30080"],
         ["选中端点", "node-2 上的 10.244.2.17:8080"],
@@ -124,7 +124,7 @@ export const requestFindsPod: Lesson = {
       events: [
         ev({
           id: "r6", at: 36.5, src: "eth0 · node-1", dst: "iptables", layer: "net", size: "74 B", title: "匹配 NodePort", path: ["n1.eth0", "n1.iptables"],
-          says: "node-1 的内核根据 iptables 规则认出 30080 端口对应 web 服务。",
+          says: "node-1 的内核根据 iptables 规则认出 30080 端口对应 Service web。",
           info: "nat PREROUTING → KUBE-SERVICES → KUBE-NODEPORTS dpt:30080",
           decoded: [sec("依次匹配 nat 表中的规则", [["PREROUTING", "-j KUBE-SERVICES"], ["KUBE-SERVICES", "未匹配到 ClusterIP，跳转 -j KUBE-NODEPORTS"], ["KUBE-NODEPORTS", "tcp dpt:30080 -j KUBE-EXT-QD4FJ…"], ["KUBE-EXT-QD4FJ…", "-j KUBE-MARK-MASQ, -j KUBE-SVC-QD4FJ…"]])],
         }),
@@ -147,14 +147,14 @@ export const requestFindsPod: Lesson = {
           says: "内核也改写了源地址，让响应一定会回到 node-1。",
           info: "SNAT 198.51.100.7 → 10.244.1.0",
           decoded: [sec("出站处理 · POSTROUTING → KUBE-POSTROUTING", [["已做标记", "是（KUBE-MARK-MASQ）"], ["源 IP", "198.51.100.7 → 10.244.1.0", true], ["出口", "flannel.1，匹配路由 10.244.2.0/24"]])],
-          note: "Pod 看到的是 node-1 的 flannel 地址。设置 externalTrafficPolicy: Local 可以保留访客的真实 IP，这时只有本地运行着可用 web Pod 的节点才会接收流量。",
+          note: "Pod 看到的是 node-1 的 flannel 地址。设置 externalTrafficPolicy: Local 可以保留访客的真实 IP，这时只有本地运行着可用 web Pod 的 Node 才会接收流量。",
         }),
       ],
     },
     {
-      title: "跨节点传输",
+      title: "跨 Node 传输",
       subtitle: "用 VXLAN 封装后发往 node-2",
-      body: "10.244.2.17 位于 node-2，节点之间的底层网络却不知道如何路由 Pod IP。flannel 使用 VXLAN 把整个数据包封装进从 node-1 发往 node-2 的 UDP 包，目标端口为 8472。底层网络只需转发普通的节点间流量。",
+      body: "10.244.2.17 位于 node-2，Node 之间的底层网络却不知道如何路由 Pod IP。flannel 使用 VXLAN 把整个数据包封装进从 node-1 发往 node-2 的 UDP 包，目标端口为 8472。底层网络只需转发普通的 Node 间流量。",
       facts: [
         ["外层", "10.0.1.11 → 10.0.1.12, UDP 8472"],
         ["内层", "10.244.1.0 → 10.244.2.17:8080"],
@@ -204,7 +204,7 @@ export const requestFindsPod: Lesson = {
           id: "r13", at: 37.1, src: "flannel.1 · node-2", dst: "cni0", layer: "net", size: "74 B", title: "路由到网桥", path: ["n2.flannel", "n2.cni0"],
           says: "node-2 把包送到本机 Pod 接入的网桥。",
           info: "route 10.244.2.0/24 dev cni0",
-          decoded: [sec("查询路由", [["dst", "10.244.2.17"], ["命中路由", "10.244.2.0/24 dev cni0（本节点的 Pod）"]])],
+          decoded: [sec("查询路由", [["dst", "10.244.2.17"], ["命中路由", "10.244.2.0/24 dev cni0（本机的 Pod）"]])],
         }),
         ev({
           id: "r14", at: 37.2, src: "cni0", dst: "web-…-x2kqp", layer: "net", size: "74 B", title: "网桥转发给 Pod", path: ["n2.cni0", "n2.podA"],
@@ -250,7 +250,7 @@ export const requestFindsPod: Lesson = {
     {
       title: "响应返回访客",
       subtitle: "逐一撤销地址转换",
-      body: "响应的目标是 10.244.1.0，因此它会穿过 VXLAN 隧道回到 node-1。节点上的连接跟踪机制 conntrack 找到收到 SYN 时建立的记录，反向执行两次地址转换。负载均衡器再把源地址换回自己的地址。访客收到的响应来自 203.0.113.50:80，和最初请求的地址一致。",
+      body: "响应的目标是 10.244.1.0，因此它会穿过 VXLAN 隧道回到 node-1。Node 上的连接跟踪机制 conntrack 找到收到 SYN 时建立的记录，反向执行两次地址转换。负载均衡器再把源地址换回自己的地址。访客收到的响应来自 203.0.113.50:80，和最初请求的地址一致。",
       facts: [
         ["还原源地址", "10.244.2.17:8080 → 10.0.1.11:30080"],
         ["还原目标地址", "10.244.1.0 → 198.51.100.7"],
@@ -272,7 +272,7 @@ export const requestFindsPod: Lesson = {
           decoded: [sec("改写前 → 改写后", [["src", "10.244.2.17:8080 → 10.0.1.11:30080", true], ["dst", `10.244.1.0:51514 → ${VISITOR}`, true]])],
         }),
         ev({
-          id: "r20", at: 49.6, src: "node-1", dst: "load balancer", layer: "net", size: "12.5 KB", title: "离开节点", path: ["node1", "lb"],
+          id: "r20", at: 49.6, src: "node-1", dst: "load balancer", layer: "net", size: "12.5 KB", title: "离开 Node", path: ["node1", "lb"],
           says: "响应离开 node-1，发往负载均衡器。",
           info: `10.0.1.11:30080 → ${VISITOR}`,
           decoded: [sec("IPv4 + TCP", [["src", "10.0.1.11:30080"], ["dst", VISITOR]])],
@@ -299,7 +299,7 @@ export const requestFindsPod: Lesson = {
   ],
   summary: {
     title: "一次请求的往返",
-    body: "去程一共改写三次地址。目标先从负载均衡器改成 NodePort，再改成 Pod，来源则从访客改成 node-1。跨节点时还多了一层封装。回程中，conntrack 和负载均衡器依次还原地址。总共 62 毫秒，几乎都花在公网传输和应用处理上，集群内的转发远不到 1 毫秒。",
+    body: "去程一共改写三次地址。目标先从负载均衡器改成 NodePort，再改成 Pod，来源则从访客改成 node-1。跨 Node 时还多了一层封装。回程中，conntrack 和负载均衡器依次还原地址。总共 62 毫秒，几乎都花在公网传输和应用处理上，集群内的转发远不到 1 毫秒。",
     facts: [
       ["路径", "访客 → 负载均衡器 → node-1 → node-2 → Pod"],
       ["集群内耗时", "< 1 ms"],

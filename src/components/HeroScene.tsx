@@ -35,10 +35,10 @@ const hopRoute = (from: string, to: string) => groundRoute("cluster", from, to)
 
 /** The first lesson, shortened to the hops you can see from this height. Strings come from the lessons. */
 const HOPS: Hop[] = [
-  { layer: "api", route: hopRoute("you", "api"), who: "kubectl → API 服务器", what: "POST /apis/apps/v1/namespaces/default/deployments" },
-  { layer: "state", route: hopRoute("api", "etcd"), who: "API 服务器 → etcd", what: "Txn put /registry/deployments/default/web" },
-  { layer: "control", route: hopRoute("sched", "api"), who: "调度器 → API 服务器", what: "POST /api/v1/namespaces/default/pods/web-6f7c9d8b4-x2kqp/binding" },
-  { layer: "control", route: hopRoute("api", "node2"), who: "API 服务器 → node-2 上的 kubelet", what: "WATCH MODIFIED Pod web-6f7c9d8b4-x2kqp" },
+  { layer: "api", route: hopRoute("you", "api"), who: "kubectl → API Server", what: "POST /apis/apps/v1/namespaces/default/deployments" },
+  { layer: "state", route: hopRoute("api", "etcd"), who: "API Server → etcd", what: "Txn put /registry/deployments/default/web" },
+  { layer: "control", route: hopRoute("sched", "api"), who: "Scheduler → API Server", what: "POST /api/v1/namespaces/default/pods/web-6f7c9d8b4-x2kqp/binding" },
+  { layer: "control", route: hopRoute("api", "node2"), who: "API Server → node-2 上的 kubelet", what: "WATCH MODIFIED Pod web-6f7c9d8b4-x2kqp" },
   { layer: "node", route: [], who: "node-2 上的 containerd", what: "StartContainer web · 10.244.2.17" },
   { layer: "net", route: hopRoute("visitor", "lb"), who: "访客 → 负载均衡器", what: "SYN 198.51.100.7 → 203.0.113.50:80" },
   { layer: "net", route: hopRoute("lb", "node2"), who: "负载均衡器 → node-2", what: "SYN 198.51.100.7 → 10.0.1.12:30080" },

@@ -40,7 +40,7 @@ export const helmInstall: Lesson = {
     facts: [
       ["Helm", "版本 4 · 在本机运行，集群内无需服务端"],
       ["Chart", `${CHART} · 版本 1.4.0`],
-      ["发布实例", "web · 位于 default 命名空间"],
+      ["发布实例", "web · 位于 default Namespace"],
       ["存储位置", "Secret sh.helm.release.v1.web.v<revision>"],
     ],
   },
@@ -93,7 +93,7 @@ export const helmInstall: Lesson = {
       events: [
         ev({
           id: "hm3", at: 400, src: "helm", dst: API, layer: "api", size: "24 KB", title: "查询集群能力", path: ["you", "api"],
-          says: "Helm 向 API 服务器查询 Kubernetes 版本和可用的 API 组。",
+          says: "Helm 向 API Server 查询 Kubernetes 版本和可用的 API 组。",
           info: "GET /version · GET /api · GET /apis",
           decoded: [sec("集群能力", [["KubeVersion", "v1.35.0"], ["APIVersions", "apps/v1, batch/v1, networking.k8s.io/v1, … · 61 个 API 组和版本组合"], ["使用方", "检查 .Capabilities 的模板，以及 Chart 的 kubeVersion 约束 >=1.30"]])],
         }),
@@ -119,7 +119,7 @@ export const helmInstall: Lesson = {
     {
       title: "提交资源并记录结果",
       subtitle: "先记录安装中，再提交对象，最后更新为已部署",
-      body: "Helm 先创建 Secret，记下发布实例 web 的第 1 次修订，状态为 pending-install。然后按依赖顺序提交 ConfigMap、Service 和 Deployment。Helm 4 使用服务端应用（Server-Side Apply），由 API 服务器记录 Helm 设置了哪些字段。接下来，Deployment 控制器创建 ReplicaSet，ReplicaSet 控制器创建 3 个 Pod。如果给第 1 步的安装命令加上 --wait，就会看到动画里的等待过程。Helm 持续监听资源，等它们就绪后才把记录更新为 deployed。",
+      body: "Helm 先创建 Secret，记下发布实例 web 的第 1 次修订，状态为 pending-install。然后按依赖顺序提交 ConfigMap、Service 和 Deployment。Helm 4 使用服务端应用（Server-Side Apply），由 API Server 记录 Helm 设置了哪些字段。接下来，Deployment Controller 创建 ReplicaSet，ReplicaSet Controller 创建 3 个 Pod。如果给第 1 步的安装命令加上 --wait，就会看到动画里的等待过程。Helm 持续监听资源，等它们就绪后才把记录更新为 deployed。",
       facts: [
         ["先写记录", "Secret sh.helm.release.v1.web.v1 · pending-install"],
         ["提交顺序", "ConfigMap → Service → Deployment"],
@@ -146,15 +146,15 @@ export const helmInstall: Lesson = {
             sec("每个对象的元数据", [["labels", "app.kubernetes.io/managed-by: Helm · helm.sh/chart: web-1.4.0"], ["annotations", "meta.helm.sh/release-name: web · meta.helm.sh/release-namespace: default", true], ["managedFields", "manager helm · operation Apply"]]),
             sec("按此顺序创建的原因", [["Namespace … ServiceAccount … ConfigMap", "优先创建，其他对象需要引用它们"], ["Service · Deployment", "随后创建"], ["Ingress", "靠后创建"]]),
           ],
-          note: "Helm 3 主要在客户端做三方合并。Helm 4 为新发布默认使用服务端应用。如果其他管理者也通过这种方式修改 Helm 管理的字段，API 服务器会检查字段归属冲突。",
+          note: "Helm 3 主要在客户端做三方合并。Helm 4 为新发布默认使用服务端应用。如果其他管理者也通过这种方式修改 Helm 管理的字段，API Server 会检查字段归属冲突。",
         }),
         ev({
           id: "hm8", at: 900, src: KCM, dst: API, layer: "control", size: "2.3 KB", title: "集群启动工作负载", path: ["kcm", "api"],
-          says: "接下来和普通部署一样，控制器创建副本集和 3 个 Pod，调度器分配节点，kubelet 启动容器。",
+          says: "接下来和普通部署一样，Controller 创建 ReplicaSet 和 3 个 Pod，Scheduler 分配 Node，kubelet 启动容器。",
           info: "POST replicasets · POST pods ×3",
           res: { "web-deploy": dep("3 个副本"), "web-rs": rs("3 个 Pod", "creating"), "app-cm": cm("第 1 次修订"), "web-svc": svc("10.96.120.15:80") },
           pods: { node1: ["other", "starting"], node2: ["other", "starting", "starting"] },
-          decoded: [sec("集群的常规处理", [["Deployment 控制器", "创建 ReplicaSet web-6f7c9d8b4"], ["ReplicaSet 控制器", "创建 3 个 Pod"], ["helm", "在本机等待，集群内不需要 Helm 服务端"]])],
+          decoded: [sec("集群的常规处理", [["Deployment Controller", "创建 ReplicaSet web-6f7c9d8b4"], ["ReplicaSet Controller", "创建 3 个 Pod"], ["helm", "在本机等待，集群内不需要 Helm 服务端"]])],
         }),
         ev({
           id: "hm9", at: 9000, src: API, dst: "helm", layer: "api", size: "1.1 KB", title: "资源就绪", path: ["api", "you"],
@@ -188,7 +188,7 @@ export const helmInstall: Lesson = {
       events: [
         ev({
           id: "hm11", at: 30 * MIN, src: "helm", dst: API, layer: "api", size: "10 KB", title: "列出发布实例", path: ["you", "api"],
-          says: "helm list 查询当前命名空间内所有带 owner=helm 标签的 Secret。",
+          says: "helm list 查询当前 Namespace 内所有带 owner=helm 标签的 Secret。",
           info: "GET /api/v1/namespaces/default/secrets?labelSelector=owner%3Dhelm",
           decoded: [sec("发布实例", [["NAME · REVISION", "web · 1"], ["STATUS", "deployed"], ["CHART · APP VERSION", "web-1.4.0 · 1.8.2"]])],
         }),
@@ -276,7 +276,7 @@ export const helmInstall: Lesson = {
           info: "GET secrets/sh.helm.release.v1.web.v1  ·  PATCH deployments/web · configmaps/web-config",
           res: { "helm-release": release(3, "pending-rollback", "creating"), "web-deploy": dep("镜像 1.8.2"), "app-cm": cm("第 3 次修订"), "web-rs": rs("扩容中", "creating") },
           pods: { node1: ["other", "v2", "starting"], node2: ["other", "v2", "v2"] },
-          decoded: [sec("回滚", [["source", "第 1 次修订保存的清单，无需下载 Chart"], ["Deployment web", "镜像 1.9.0 → 1.8.2", true], ["Deployment 控制器", "通过模板哈希找到旧 ReplicaSet 并重新扩容"]])],
+          decoded: [sec("回滚", [["source", "第 1 次修订保存的清单，无需下载 Chart"], ["Deployment web", "镜像 1.9.0 → 1.8.2", true], ["Deployment Controller", "通过模板哈希找到旧 ReplicaSet 并重新扩容"]])],
         }),
         ev({
           id: "hm19", at: 120 * MIN + 34000, src: "helm", dst: API, layer: "api", size: "21 KB", title: "记录第 3 次修订", path: ["you", "api"],
@@ -299,12 +299,12 @@ export const helmInstall: Lesson = {
   timingNote: "时间来自一次示例运行。使用 --wait 时，Helm 需要等最慢的 Pod 也就绪后才能完成。",
   summary: {
     title: "Helm 如何记住每次发布",
-    body: "Helm 在本机下载 Chart，用你提供的配置覆盖默认值，把模板渲染成 YAML，再像 kubectl 一样向 API 服务器提交请求。资源创建后，由 Kubernetes 照常管理。Helm 还会为每次修订保存一个 Secret，里面有 Chart、配置和实际提交的清单。helm list、helm upgrade 和 helm rollback 都会读取这些记录。Chart 还可以通过钩子让 Job 在指定时机运行，例如升级前迁移数据库。钩子不属于常规资源清单，只在指定阶段执行。",
+    body: "Helm 在本机下载 Chart，用你提供的配置覆盖默认值，把模板渲染成 YAML，再像 kubectl 一样向 API Server 提交请求。资源创建后，由 Kubernetes 照常管理。Helm 还会为每次修订保存一个 Secret，里面有 Chart、配置和实际提交的清单。helm list、helm upgrade 和 helm rollback 都会读取这些记录。Chart 还可以通过钩子让 Job 在指定时机运行，例如升级前迁移数据库。钩子不属于常规资源清单，只在指定阶段执行。",
     facts: [
       ["运行位置", "你的电脑，集群中无需 Helm 服务端"],
       ["提交方式", "按资源类型排序，使用服务端应用"],
       ["保留内容", "sh.helm.release.v1.<name>.v<n> · 每次修订一个 Secret"],
-      ["下一课", "同一节点上的 Pod 通信（英文）"],
+      ["下一课", "同一 Node 上的 Pod 如何通信"],
     ],
   },
 }

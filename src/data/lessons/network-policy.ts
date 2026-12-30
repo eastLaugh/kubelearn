@@ -9,12 +9,12 @@ const WEB_IPS = "{10.244.1.12, 10.244.2.17, 10.244.2.18}"
 export const networkPolicy: Lesson = {
   id: "network-policy",
   lang: "zh-CN",
-  title: "网络策略 NetworkPolicy",
+  title: "NetworkPolicy 如何控制流量",
   subtitle: "数据包在哪里被丢弃",
   category: "network",
   seo: {
     title: "Kubernetes NetworkPolicy 如何拦截数据包",
-    description: "写一条 Kubernetes 网络策略，看看它选中了哪些 Pod、允许哪些连接，以及 CNI 插件怎样在节点内核里放行或丢弃数据包。",
+    description: "写一条 Kubernetes 网络策略，看看它选中了哪些 Pod、允许哪些连接，以及 CNI 插件怎样在 Node 内核里放行或丢弃数据包。",
   },
   actors: ["you", "cp", "node1", "node2"],
   pods: { node1: ["other", "other", "v1"], node2: ["other", "v1", "v1"] },
@@ -23,11 +23,11 @@ export const networkPolicy: Lesson = {
     "flannel.1 · node-2": "node-2", "iptables · node-2": "node-2", "calico node": "node-2",
   },
   overview: {
-    body: "写一条限制访问的策略，看看 CNI 插件如何在数据包到达 Pod 前将它丢弃。默认情况下，集群内的 Pod 可以互相通信。NetworkPolicy 没有显式的拒绝规则。它选中一组 Pod，隔离指定方向的流量，只放行规则明确允许的连接。各节点上的 CNI 插件负责在内核中执行这些规则。",
+    body: "写一条限制访问的策略，看看 CNI 插件如何在数据包到达 Pod 前将它丢弃。默认情况下，集群内的 Pod 可以互相通信。NetworkPolicy 没有显式的拒绝规则。它选中一组 Pod，隔离指定方向的流量，只放行规则明确允许的连接。各 Node 上的 CNI 插件负责在内核中执行这些规则。",
     facts: [
       ["默认", "允许 · 没有策略选中 Pod"],
       ["策略", "app:api · 只允许来自 app:web 的入站 TCP 8080 流量"],
-      ["执行者", "各节点上的 Calico iptables 链"],
+      ["执行者", "各 Node 上的 Calico iptables 链"],
       ["提交到生效", "约 10 ms"],
     ],
   },
@@ -55,7 +55,7 @@ export const networkPolicy: Lesson = {
         }),
         ev({
           id: "np2", at: 0.2, src: "node-1", dst: "node-2", layer: "net", size: "124 B", title: "通过 VXLAN", path: ["node1", "node2"],
-          says: "请求照常封装进 VXLAN，跨节点传输。",
+          says: "请求照常封装进 VXLAN，跨 Node 传输。",
           info: "UDP 8472 [内层 10.244.1.30 → 10.244.2.19:8080]",
           frame: [
             layer("Ethernet", "外层 MAC 地址", 14), layer("IPv4", "10.0.1.11 → 10.0.1.12", 20), layer("UDP", "→ 8472", 8), layer("VXLAN", "VNI 1", 8),
@@ -78,7 +78,7 @@ export const networkPolicy: Lesson = {
     {
       title: "编写策略",
       subtitle: "给一个 Pod 设置允许列表",
-      body: "kubectl 向 API 服务器提交一条 NetworkPolicy。它选中带 app:api 标签的 Pod，只允许带 app:web 标签的 Pod 访问 TCP 8080 端口。API 服务器验证策略并把它存入 etcd，到这里就完成了自己的工作。策略生效后，通往这个 Pod 的其他入站路径就被关闭了。整条策略只列出允许的访问，没有写任何拒绝规则。",
+      body: "kubectl 向 API Server 提交一条 NetworkPolicy。它选中带 app:api 标签的 Pod，只允许带 app:web 标签的 Pod 访问 TCP 8080 端口。API Server 验证策略并把它存入 etcd，到这里就完成了自己的工作。策略生效后，通往这个 Pod 的其他入站路径就被关闭了。整条策略只列出允许的访问，没有写任何拒绝规则。",
       facts: [
         ["选中", "带 app:api 标签的 Pod"],
         ["允许", "来自 app:web 的入站连接 · 仅 TCP 8080"],
@@ -99,7 +99,7 @@ export const networkPolicy: Lesson = {
         }),
         ev({
           id: "np5", at: 13, src: "kube-apiserver", dst: "etcd", layer: "state", size: "0.5 KB", title: "保存策略", path: ["api", "etcd"],
-          says: "API 服务器把策略存起来，它在这里的工作就结束了。",
+          says: "API Server 把策略存起来，它在这里的工作就结束了。",
           info: "Txn put /registry/networkpolicies/default/api-allow-web",
           decoded: [
             sec("etcd", [["存储键", "/registry/networkpolicies/default/api-allow-web"], ["修订号", "51744", true], ["执行方", "没有 · etcd 只负责存储"]]),
@@ -117,12 +117,12 @@ export const networkPolicy: Lesson = {
     },
     {
       title: "谁来执行",
-      subtitle: "CNI 在节点上落实策略",
-      body: "控制平面不负责丢包。执行策略的是 CNI 插件。这个集群用 flannel 转发数据包，但 flannel 不支持网络策略，所以还部署了 Calico 的策略组件。这种组合通常叫 Canal。每个节点上的 Calico 代理 Felix 都在监听 NetworkPolicy、Pod 和命名空间，算出哪些 IP 可以互相通信，再把以 cali- 开头的链写入本机的 iptables。每个节点都对经过自己的流量执行整套策略。",
+      subtitle: "CNI 在 Node 上落实策略",
+      body: "Control Plane 不负责丢包。执行策略的是 CNI 插件。这个集群用 flannel 转发数据包，但 flannel 不支持网络策略，所以还部署了 Calico 的策略组件。这种组合通常叫 Canal。每个 Node 上的 Calico 代理 Felix 都在监听 NetworkPolicy、Pod 和 Namespace，算出哪些 IP 可以互相通信，再把以 cali- 开头的链写入本机的 iptables。每个 Node 都对经过自己的流量执行整套策略。",
       facts: [
         ["flannel", "只负责连通性 · 不支持策略"],
         ["Calico", "执行策略 · 监听 API，写入 iptables"],
-        ["执行范围", "各节点处理流经本机的流量"],
+        ["执行范围", "各 Node 处理流经本机的流量"],
         ["延迟", "提交到生效约 10 ms"],
       ],
       view: "node2",
@@ -143,7 +143,7 @@ export const networkPolicy: Lesson = {
           decoded: [
             sec("filter 表中的新链", [["FORWARD", "-j cali-FORWARD"], [CHAIN, "发往工作负载 10.244.2.19 的规则链", true], ["cali-tw 规则 1", `源地址在 web 的 IP 集合中，目标端口为 8080 → ACCEPT`], ["链尾", "DROP", true]]),
           ],
-          note: "iptables 看不懂标签。Calico 把 app:web 转换成一组 IP，用 ipset 保存当前所有 web Pod 的地址。Pod 新增或换了节点，它就更新集合。API 里写的是标签，内核判断时用的是 IP。",
+          note: "iptables 看不懂标签。Calico 把 app:web 转换成一组 IP，用 ipset 保存当前所有 web Pod 的地址。Pod 新增或换了 Node，它就更新集合。API 里写的是标签，内核判断时用的是 IP。",
         }),
       ],
     },
@@ -238,7 +238,7 @@ export const networkPolicy: Lesson = {
         ["被隔离", "仅 podSelector 匹配 app:api 的 Pod"],
         ["web Pod", "未被选中 → 默认允许"],
         ["多条策略", "允许范围取并集"],
-        ["空的 podSelector", "选中命名空间内的所有 Pod"],
+        ["空的 podSelector", "选中 Namespace 内的所有 Pod"],
       ],
       view: "cluster",
       focus: ["node1", "node2"],
@@ -264,10 +264,10 @@ export const networkPolicy: Lesson = {
   ],
   summary: {
     title: "内核里的允许列表",
-    body: "Kubernetes 默认允许所有 Pod 相互访问。API 服务器只存储规则，真正拦截数据包的是节点内核。NetworkPolicy 指定要隔离哪些 Pod，CNI 插件把标签换成 IP 允许列表，本例的 Calico 通过各节点的 iptables 执行策略。没有被选中的 Pod 仍然开放。",
+    body: "Kubernetes 默认允许所有 Pod 相互访问。API Server 只存储规则，真正拦截数据包的是 Node 内核。NetworkPolicy 指定要隔离哪些 Pod，CNI 插件把标签换成 IP 允许列表，本例的 Calico 通过各 Node 的 iptables 执行策略。没有被选中的 Pod 仍然开放。",
     facts: [
       ["默认行为", "允许 · 被策略选中才隔离"],
-      ["执行位置", "各节点的内核中 · 由 CNI 配置"],
+      ["执行位置", "各 Node 的内核中 · 由 CNI 配置"],
       ["下一课", "Cilium 与 eBPF"],
     ],
   },

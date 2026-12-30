@@ -52,7 +52,7 @@ export const prometheusScrape: Lesson = {
       subtitle: "用自定义资源声明采集目标",
       body: "web 的 Service 已有两个端口，一个叫 http，另一个叫 metrics，端口号是 8081。你添加一个 ServiceMonitor，要求每 30 秒访问一次带 app=web 标签的 Service 的各个端点，使用名为 metrics 的端口和 /metrics 路径。这个自定义资源由 Prometheus Operator 读取。Operator 收集 Prometheus 实例选中的所有 ServiceMonitor，把每一个转换成 Prometheus 配置中的抓取任务，再用 gzip 压缩后写入 Secret。真正的采集配置就放在这个 Secret 里。",
       facts: [
-        ["选择器", "default 命名空间中带 app=web 标签的 Service"],
+        ["选择器", "default Namespace 中带 app=web 标签的 Service"],
         ["端点", "端口 metrics · 路径 /metrics · 间隔 30 秒"],
         ["Operator 写入", "Secret prometheus-k8s · prometheus.yaml.gz"],
         ["任务名", JOB],
@@ -77,7 +77,7 @@ export const prometheusScrape: Lesson = {
           res: { "web-sm": sm("端口 metrics · 30 秒"), "prom-config": config("prometheus.yaml.gz", "creating") },
           decoded: [
             sec("新增的抓取任务", [["job_name", JOB, true], ["kubernetes_sd_configs", "role: endpointslice · namespaces: [default]"], ["为什么用 EndpointSlice", "这个 Prometheus 设置了 serviceDiscoveryRole: EndpointSlice · Operator 默认仍使用 Endpoints"], ["scrape_interval", "30s"], ["relabel_configs", "保留标签为 app=web 的 Service · 保留名为 metrics 的端口等"]]),
-            sec("存放配置的 Secret", [["数据", "prometheus.yaml.gz · 所有 ServiceMonitor 生成的全部抓取任务"], ["能否手动编辑", "不能 · Operator 下次调谐时会覆盖手动修改"]]),
+            sec("存放配置的 Secret", [["数据", "prometheus.yaml.gz · 所有 ServiceMonitor 生成的全部抓取任务"], ["能否手动编辑", "不能 · Operator 下次生成配置时会覆盖手动修改"]]),
           ],
           note: "不用 Operator 时，你需要在 prometheus.yml 里自己编写抓取任务。有了 ServiceMonitor，负责 web 的团队就能把采集设置与 Deployment 一起发布。",
         }),
@@ -85,7 +85,7 @@ export const prometheusScrape: Lesson = {
     },
     {
       title: "重新加载",
-      subtitle: "边车发现文件变化",
+      subtitle: "Sidecar 发现文件变化",
       body: "进入 node-1。Prometheus Pod 把这个 Secret 挂载为卷。Secret 变化时，kubelet 会刷新挂载的文件，本例中大约需要一分钟。Pod 里还有第二个容器 config-reloader。它检测到文件变化，把配置解压到 Prometheus 读取的路径，调用 Prometheus 的重新加载接口。Prometheus 无需重启就能读入新配置，保留已有数据并启动新任务。",
       facts: [
         ["挂载", "Secret prometheus-k8s · 由 kubelet 刷新"],
@@ -113,9 +113,9 @@ export const prometheusScrape: Lesson = {
     {
       title: "寻找采集目标",
       subtitle: "监听 EndpointSlice",
-      body: "新任务里没有直接列出地址，而是告诉 Prometheus 如何发现它们。Prometheus 开始监听 default 命名空间中的 EndpointSlice，这也是 kube-proxy 查找 Pod 端点的依据。每个端点都带着一组元标签，包括 Service 名称和标签、端口名、Pod 名和所在节点。任务的重标签规则会筛选出带 app=web 标签的 Service 和名为 metrics 的端口，再把其他所需信息转为目标标签。三个 Pod 就是三个采集目标。Pod 被替换时，监听流会收到变化，几秒内目标列表也会更新。",
+      body: "新任务里没有直接列出地址，而是告诉 Prometheus 如何发现它们。Prometheus 开始监听 default Namespace 中的 EndpointSlice，这也是 kube-proxy 查找 Pod 端点的依据。每个端点都带着一组元标签，包括 Service 名称和标签、端口名、Pod 名和所在 Node。任务的重标签规则会筛选出带 app=web 标签的 Service 和名为 metrics 的端口，再把其他所需信息转为目标标签。三个 Pod 就是三个采集目标。Pod 被替换时，监听流会收到变化，几秒内目标列表也会更新。",
       facts: [
-        ["监听", "default 命名空间的 discovery.k8s.io/v1 EndpointSlice"],
+        ["监听", "default Namespace 的 discovery.k8s.io/v1 EndpointSlice"],
         ["保留", "服务标签 app=web · 端口名 metrics"],
         ["目标", "10.244.1.12:8081 · 10.244.2.17:8081 · 10.244.2.18:8081"],
         ["标签", "job web · namespace · pod · service · instance"],
@@ -127,7 +127,7 @@ export const prometheusScrape: Lesson = {
           id: "pm5", at: 46 * S, src: PROM, dst: API, layer: "api", size: "0.3 KB", title: "监听 EndpointSlice", path: ["pr.prom", "pr.api"],
           says: "Prometheus 以自己的 ServiceAccount 身份，监听 default 中的 EndpointSlice。",
           info: "GET /apis/discovery.k8s.io/v1/namespaces/default/endpointslices?watch=true",
-          decoded: [sec("请求", [["使用的身份", "ServiceAccount monitoring/prometheus-k8s"], ["RBAC", "对 endpointslices、services、pods 执行 list 和 watch 的权限 · 由监控组件的 Role 授予"], ["保持连接", "和其他控制器的 watch 一样", true]])],
+          decoded: [sec("请求", [["使用的身份", "ServiceAccount monitoring/prometheus-k8s"], ["RBAC", "对 endpointslices、services、pods 执行 list 和 watch 的权限 · 由监控组件的 Role 授予"], ["保持连接", "和其他 Controller 的 watch 一样", true]])],
         }),
         ev({
           id: "pm6", at: 46 * S + 40, src: API, dst: PROM, layer: "api", size: "2.2 KB", title: "三个端点", path: ["pr.api", "pr.prom"],
@@ -266,7 +266,7 @@ export const prometheusScrape: Lesson = {
   timingNote: "时间来自一次示例运行。最初等得最久的是 kubelet 刷新挂载的 Secret。30 秒的抓取间隔和告警规则中 5 分钟的 for 都来自本课的配置。",
   summary: {
     title: "拉取、标记和查询",
-    body: "应用维护计数器，在收到请求时输出。Prometheus 每 30 秒直接访问各个 Pod IP，把采到的每个数值和时间、来源标签一起存下。目标来自 API 服务器提供的 EndpointSlice，和 kube-proxy 使用的是同一批信息，再由重标签规则筛选。部署了 Prometheus Operator 的集群中，ServiceMonitor 描述要怎么采集，PrometheusRule 描述何时告警。仪表盘等查询都可以用 PromQL 从存储的时间序列中取数。",
+    body: "应用维护计数器，在收到请求时输出。Prometheus 每 30 秒直接访问各个 Pod IP，把采到的每个数值和时间、来源标签一起存下。目标来自 API Server 提供的 EndpointSlice，和 kube-proxy 使用的是同一批信息，再由重标签规则筛选。部署了 Prometheus Operator 的集群中，ServiceMonitor 描述要怎么采集，PrometheusRule 描述何时告警。仪表盘等查询都可以用 PromQL 从存储的时间序列中取数。",
     facts: [
       ["配置流程", "ServiceMonitor → Operator → Secret → 重载容器"],
       ["目标", "EndpointSlice · 每个 Pod 单独采集"],

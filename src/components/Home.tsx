@@ -17,7 +17,7 @@ const HOW: [string, string][] = [
 
 const CLUSTER_FACTS: [string, string][] = [
   ["你的电脑 · kubectl", "192.168.1.10"],
-  ["控制平面", "10.0.0.10:6443"],
+  ["Control Plane", "10.0.0.10:6443"],
   ["node-1", "10.0.1.11 · Pod 网段 10.244.1.0/24"],
   ["node-2", "10.0.1.12 · Pod 网段 10.244.2.0/24"],
   ["负载均衡器", "203.0.113.50"],
@@ -47,7 +47,7 @@ export function Home() {
             看懂 Kubernetes 集群如何运转
           </h1>
           <p className="hero-lead">
-            执行 <code>kubectl apply</code>、访问 Service，或是节点突然失联时，集群里会发生什么？
+            执行 <code>kubectl apply</code>、访问 Service，或是 Node 突然失联时，集群里会发生什么？
             跟着动画看 API 调用、etcd 写入、watch 通知和容器启动，还能展开数据包逐个字段查看。打开浏览器就能学，无需搭建集群。
           </p>
           <div className="hero-actions">
@@ -110,7 +110,7 @@ export function Home() {
           <div>
             <h2 id="cluster-title" className="home-h2">贯穿所有课程的示例集群</h2>
             <p className="sub">
-              所有课程都用同一个小型集群演示。上一课见过的节点和 IP 地址，下一课还能对得上。
+              所有课程都用同一个小型集群演示。上一课见过的 Node 和 IP 地址，下一课还能对得上。
             </p>
           </div>
           <dl className="facts-grid">

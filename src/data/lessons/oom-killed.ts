@@ -84,7 +84,7 @@ export const oomKilled: Lesson = {
     {
       title: "进程被终止",
       subtitle: "来自内核的 SIGKILL",
-      body: "再申请一页，空间就不够了。内核回收了能回收的文件缓存，但堆属于匿名内存，这里又没有可用的交换空间。于是内核启动 OOM killer，选择范围限于触发超限的 cgroup，无需在整个节点上挑选。这个 cgroup 里只有应用进程可选。SIGKILL 无法捕获、阻塞或忽略，进程在分配内存的途中就消失了，来不及刷新缓冲区、记录日志或收尾。",
+      body: "再申请一页，空间就不够了。内核回收了能回收的文件缓存，但堆属于匿名内存，这里又没有可用的交换空间。于是内核启动 OOM killer，选择范围限于触发超限的 cgroup，无需在整个 Node 上挑选。这个 cgroup 里只有应用进程可选。SIGKILL 无法捕获、阻塞或忽略，进程在分配内存的途中就消失了，来不及刷新缓冲区、记录日志或收尾。",
       facts: [
         ["触发条件", "计入用量后将超过 memory.max"],
         ["范围", "仅限此 cgroup 中的进程"],
@@ -98,8 +98,8 @@ export const oomKilled: Lesson = {
           id: "om4", at: 7200, src: "kernel", dst: POD, layer: "drop", size: " - ", title: "内核终止进程", path: ["n2.podB", "n2.podB"],
           says: "应用还在申请内存，内核就立即终止了它。",
           info: `oom_kill=1 · target=web（${SCOPE} 中内存占用最多的进程）`,
-          decoded: [sec("内核的 OOM 终止机制", [["memory.events oom_kill", "0 → 1", true], ["被终止的进程", "应用 · 这个 cgroup 中唯一的进程"], ["信号", "SIGKILL"], ["节点上的其他 Pod", "未受影响 · 仅在这个 cgroup 内处理"], ["memory.oom.group", "1 · kubelet 在 cgroup v2 上设置，容器内所有进程一起终止"]])],
-          note: "节点整体内存紧张是另一种情况。kubelet 可能会驱逐整个 Pod，判断时会考虑用量是否超过请求量、Pod 优先级等因素。这里则是内核在不到一毫秒内终止了一个进程。",
+          decoded: [sec("内核的 OOM 终止机制", [["memory.events oom_kill", "0 → 1", true], ["被终止的进程", "应用 · 这个 cgroup 中唯一的进程"], ["信号", "SIGKILL"], ["Node 上的其他 Pod", "未受影响 · 仅在这个 cgroup 内处理"], ["memory.oom.group", "1 · kubelet 在 cgroup v2 上设置，容器内所有进程一起终止"]])],
+          note: "Node 整体内存紧张是另一种情况。kubelet 可能会驱逐整个 Pod，判断时会考虑用量是否超过请求量、Pod 优先级等因素。这里则是内核在不到一毫秒内终止了一个进程。",
         }),
       ],
     },
@@ -154,7 +154,7 @@ export const oomKilled: Lesson = {
           says: "为了满足任务的实际需要，你像平时发布配置变更一样调高内存上限。",
           info: "kubectl set resources … --limits=memory=384Mi",
           decoded: [sec("另一种办法，修改任务", [["limits.memory", "256Mi → 384Mi", true], ["新 Pod", "模板哈希已更新，重新调度"], ["调整后的峰值", "311 Mi · 终于低于上限"], ["若是内存泄漏", "改为流式处理 · 峰值 90 Mi，无需提高上限"]])],
-          note: "调度器根据 requests 放置 Pod。只提高 limits 却不调整 requests，节点承载的实际需求就可能超过容量。可以按真实峰值合理设置请求量，让调度器预留足够空间。",
+          note: "Scheduler 根据 requests 放置 Pod。只提高 limits 却不调整 requests，Node 承载的实际需求就可能超过容量。可以按真实峰值合理设置请求量，让 Scheduler 预留足够空间。",
         }),
         ev({
           id: "om9", at: 33000, src: KUBELET, dst: API, layer: "api", size: "0.9 KB", title: "恢复就绪", path: ["node2", "api"],

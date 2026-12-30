@@ -92,7 +92,7 @@ export const dnsInCluster: Lesson = {
         }),
         ev({
           id: "dn5", at: 1.2, src: "node-2", dst: "node-1", layer: "net", size: "139 B", title: "经 VXLAN 到 node-1", path: ["node2", "node1"],
-          says: "查询包像其他跨节点的 Pod 数据包一样，封装进 VXLAN 后到达 node-1。",
+          says: "查询包像其他跨 Node 的 Pod 数据包一样，封装进 VXLAN 后到达 node-1。",
           info: "UDP 10.0.1.12 → 10.0.1.11:8472 [内层 → 10.244.1.3:53]",
           frame: [
             layer("Ethernet", "外层 MAC 地址", 14), layer("IPv4", "10.0.1.12 → 10.0.1.11", 20), layer("UDP", "→ 8472", 8), layer("VXLAN", "VNI 1", 8),
@@ -108,7 +108,7 @@ export const dnsInCluster: Lesson = {
     {
       title: "从内存应答",
       subtitle: "CoreDNS 的 kubernetes 插件",
-      body: "进入 node-1。CoreDNS 的 kubernetes 插件通过 watch 持续从 API 服务器获取 Service 和 EndpointSlice，保存在内存中，无需每次查询都访问 API 服务器。web.default.svc.cluster.local 对应 default 命名空间的 web 服务。插件立即返回 ClusterIP 10.96.120.15，TTL 为 Corefile 中配置的 30 秒。",
+      body: "进入 node-1。CoreDNS 的 kubernetes 插件通过 watch 持续从 API Server 获取 Service 和 EndpointSlice，保存在内存中，无需每次查询都访问 API Server。web.default.svc.cluster.local 对应 default Namespace 的 Service web。插件立即返回 ClusterIP 10.96.120.15，TTL 为 Corefile 中配置的 30 秒。",
       facts: [
         ["插件", "kubernetes · 负责 cluster.local 的权威解析"],
         ["来源", "内存 · 持续监听 Service 和 EndpointSlice"],
@@ -123,7 +123,7 @@ export const dnsInCluster: Lesson = {
           says: "查询到达 CoreDNS Pod，它直接用内存里的数据回答。",
           info: "查询 web.default.svc.cluster.local → 0.3 ms 内应答",
           decoded: [
-            sec("kubernetes 插件", [["DNS 区域", "cluster.local（权威区域）"], ["索引", "内存中的 Service 和 EndpointSlice"], ["匹配结果", "default 命名空间下的 Service web", true]]),
+            sec("kubernetes 插件", [["DNS 区域", "cluster.local（权威区域）"], ["索引", "内存中的 Service 和 EndpointSlice"], ["匹配结果", "default Namespace 下的 Service web", true]]),
           ],
         }),
         ev({
@@ -206,12 +206,12 @@ export const dnsInCluster: Lesson = {
     },
     {
       title: "为什么要用搜索域",
-      subtitle: "同一命名空间里用短名称就能访问",
-      body: "解析器会先拼上调用方所在命名空间的后缀，因此同一命名空间里的 Pod 直接使用 web 就能找到这个服务。应用连接 10.96.120.15:80，kube-proxy 规则通过 DNAT 选中同节点上的 10.244.2.18。这样配置的好处是内部短名称一次就能查到，代价是外部域名要先经历三次未命中。",
+      subtitle: "同一 Namespace 里用短名称就能访问",
+      body: "解析器会先拼上调用方所在 Namespace 的后缀，因此同一 Namespace 里的 Pod 直接使用 web 就能找到这个 Service。应用连接 10.96.120.15:80，kube-proxy 规则通过 DNAT 选中同 Node 上的 10.244.2.18。这样配置的好处是内部短名称一次就能查到，代价是外部域名要先经历三次未命中。",
       facts: [
-        ["短名称", "优先加上调用方命名空间的后缀"],
+        ["短名称", "优先加上调用方 Namespace 的后缀"],
         ["连接", "10.244.2.17:49302 → 10.96.120.15:80"],
-        ["DNAT", "→ 10.244.2.18:8080 · 同节点的 web-…-p8m4z"],
+        ["DNAT", "→ 10.244.2.18:8080 · 同 Node 的 web-…-p8m4z"],
       ],
       view: "cluster",
       focus: ["node1", "node2"],
@@ -230,7 +230,7 @@ export const dnsInCluster: Lesson = {
           says: "和之前一样，kube-proxy 的规则把服务地址换成 Pod 地址。",
           info: "KUBE-SVC-QD4FJ… → 10.244.2.18:8080（本地）",
           decoded: [
-            sec("目标地址转换（DNAT）", [["目标地址", "10.96.120.15:80 → 10.244.2.18:8080", true], ["选中", "web-…-p8m4z，位于本节点"]]),
+            sec("目标地址转换（DNAT）", [["目标地址", "10.96.120.15:80 → 10.244.2.18:8080", true], ["选中", "web-…-p8m4z，位于本机"]]),
           ],
         }),
       ],

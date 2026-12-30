@@ -22,7 +22,7 @@ export const podCloudCredentials: Lesson = {
   category: "security",
   seo: {
     title: "Kubernetes Pod 如何获取 AWS 凭据",
-    description: "一步步了解服务账号 IAM 角色（IRSA），从投射的身份令牌、OIDC 签发者和 STS 角色申请，到给 S3 上传请求签名。",
+    description: "一步步了解IAM Roles for Service Accounts（IRSA），从投射的身份令牌、OIDC 签发者和 STS 角色申请，到给 S3 上传请求签名。",
   },
   actors: ["you", "cp", "node1", "node2", "oidc", "sts", "s3"],
   pods: { node1: ["other", "v1"], node2: ["other", "v1", "v1"] },
@@ -37,9 +37,9 @@ export const podCloudCredentials: Lesson = {
     [S3]: "S3",
   },
   overview: {
-    body: "uploader 应用要把文件写入 S3 存储桶，但集群中没有预存 AWS 访问密钥。Pod 从 Kubernetes 获取一枚短期令牌，声明自己使用哪个 ServiceAccount。由于 IAM 角色信任集群的令牌签发者，AWS 会用这枚令牌换发临时凭据。这就是服务账号 IAM 角色（IRSA）。我们从信任策略开始，跟到一条已签名的 PutObject 请求。",
+    body: "uploader 应用要把文件写入 S3 存储桶，但集群中没有预存 AWS 访问密钥。Pod 从 Kubernetes 获取一枚短期令牌，声明自己使用哪个 ServiceAccount。由于 IAM 角色信任集群的令牌签发者，AWS 会用这枚令牌换发临时凭据。这就是IAM Roles for Service Accounts（IRSA）。我们从信任策略开始，跟到一条已签名的 PutObject 请求。",
     facts: [
-      ["Pod", `${POD} · 服务账号 shop/uploader`],
+      ["Pod", `${POD} · ServiceAccount shop/uploader`],
       ["角色", "uploader-s3 · 可写入 kubelearn-uploads"],
       ["令牌", "投射到容器 · 受众 sts.amazonaws.com · 24 小时"],
       ["凭据", "临时凭据 · 1 小时 · 无需长期保存"],
@@ -49,7 +49,7 @@ export const podCloudCredentials: Lesson = {
     {
       title: "建立信任",
       subtitle: "AWS 怎样认可集群的令牌",
-      body: `API 服务器用自己的密钥签发 ServiceAccount 令牌，在令牌中将签发者标为 ${ISSUER}。要让 AWS 信任这些令牌，签发者要公开一份 OpenID Connect 发现文档和相应的公钥，本例放在 S3 存储桶中。你把这个签发者注册为 IAM 身份提供商，再创建 uploader-s3 角色。角色的信任策略要求令牌来自这个提供商，受众是 sts.amazonaws.com，主体是 system:serviceaccount:shop:uploader。最后，给 ServiceAccount 添加一条注解，注明要使用的角色。`,
+      body: `API Server 用自己的密钥签发 ServiceAccount 令牌，在令牌中将签发者标为 ${ISSUER}。要让 AWS 信任这些令牌，签发者要公开一份 OpenID Connect 发现文档和相应的公钥，本例放在 S3 存储桶中。你把这个签发者注册为 IAM 身份提供商，再创建 uploader-s3 角色。角色的信任策略要求令牌来自这个提供商，受众是 sts.amazonaws.com，主体是 system:serviceaccount:shop:uploader。最后，给 ServiceAccount 添加一条注解，注明要使用的角色。`,
       facts: [
         ["签发者", ISSUER],
         ["信任条件", "sub = system:serviceaccount:shop:uploader"],
@@ -64,7 +64,7 @@ export const podCloudCredentials: Lesson = {
           says: "你把集群的令牌签发者注册为 IAM 的 OpenID Connect 身份提供商。",
           info: `iam:CreateOpenIDConnectProvider  Url=${ISSUER} · ClientIDList=sts.amazonaws.com`,
           decoded: [
-            sec("API 服务器启动参数", [["--service-account-issuer", ISSUER, true], ["--service-account-key-file", "用于验证令牌签名的公钥"], ["--service-account-signing-key-file", "用于签发令牌的私钥"]]),
+            sec("API Server 启动参数", [["--service-account-issuer", ISSUER, true], ["--service-account-key-file", "用于验证令牌签名的公钥"], ["--service-account-signing-key-file", "用于签发令牌的私钥"]]),
             sec("签发者公开的信息", [["/.well-known/openid-configuration", "issuer, jwks_uri, RS256"], ["/keys.json", "以 JWKS 格式公开的公钥"]]),
           ],
           note: "EKS 已为每个集群提供一个签发者，地址为 https://oidc.eks.<region>.amazonaws.com/id/<ID>。只需将它注册到 IAM。",
@@ -79,7 +79,7 @@ export const podCloudCredentials: Lesson = {
           ],
         }),
         ev({
-          id: "pc3", at: 4000, src: "kubectl", dst: API, layer: "api", size: "0.3 KB", title: "给服务账号加注解", path: ["you", "api"],
+          id: "pc3", at: 4000, src: "kubectl", dst: API, layer: "api", size: "0.3 KB", title: "给 ServiceAccount 加注解", path: ["you", "api"],
           says: "你在 ServiceAccount 的注解中写入这个角色的 ARN。",
           info: `kubectl annotate serviceaccount -n shop uploader eks.amazonaws.com/role-arn=${ROLE}`,
           decoded: [sec("ServiceAccount shop/uploader", [["eks.amazonaws.com/role-arn", ROLE, true], ["读取方", "由 Pod 身份 Webhook 读取，Kubernetes 本身不读取"]])],
@@ -89,7 +89,7 @@ export const podCloudCredentials: Lesson = {
     {
       title: "Webhook 修改 Pod",
       subtitle: "创建时加入一个卷和三个环境变量",
-      body: "你部署 uploader，只指定 serviceAccountName: uploader，里面没有 AWS 配置。ReplicaSet 创建 Pod 时，API 服务器把请求发给集群中运行的 Amazon EKS Pod Identity Webhook。这是一个可以修改对象的准入 Webhook。它读到 Pod 所用 ServiceAccount 上的角色注解，就给 Pod 补上一个投射卷，在每个容器中挂载受众为 sts.amazonaws.com 的服务账号令牌。同时添加环境变量，告诉 AWS SDK 令牌文件在哪里、要使用哪个角色。",
+      body: "你部署 uploader，只指定 serviceAccountName: uploader，里面没有 AWS 配置。ReplicaSet Controller 请求创建 Pod 时，API Server 把请求发给集群中运行的 Amazon EKS Pod Identity Webhook。这是一个可以修改对象的准入 Webhook。它读到 Pod 所用 ServiceAccount 上的角色注解，就给 Pod 补上一个投射卷，在每个容器中挂载受众为 sts.amazonaws.com 的 ServiceAccount 令牌。同时添加环境变量，告诉 AWS SDK 令牌文件在哪里、要使用哪个角色。",
       facts: [
         ["Webhook", "amazon-eks-pod-identity-webhook · 可修改对象"],
         ["卷", "投射的 serviceAccountToken · aud 为 sts.amazonaws.com"],
@@ -107,9 +107,9 @@ export const podCloudCredentials: Lesson = {
         }),
         ev({
           id: "pc5", at: 60020, src: API, dst: WEBHOOK, layer: "control", size: "3.4 KB", title: "发送 AdmissionReview", path: ["api", "node1"],
-          says: "API 服务器把 Pod 交给运行在 node-1 上的身份 Webhook。",
+          says: "API Server 把 Pod 交给运行在 node-1 上的身份 Webhook。",
           info: "POST https://pod-identity-webhook.kube-system.svc:443/mutate",
-          decoded: [sec("AdmissionReview", [["类型", "Pod"], ["命名空间", "shop"], ["serviceAccountName", "uploader"], ["Webhook 查询的内容", "ServiceAccount 上的 role-arn 注解", true]])],
+          decoded: [sec("AdmissionReview", [["类型", "Pod"], ["Namespace", "shop"], ["serviceAccountName", "uploader"], ["Webhook 查询的内容", "ServiceAccount 上的 role-arn 注解", true]])],
         }),
         ev({
           id: "pc6", at: 60040, src: WEBHOOK, dst: API, layer: "control", size: "1.2 KB", title: "返回补丁", path: ["node1", "api"],
@@ -126,7 +126,7 @@ export const podCloudCredentials: Lesson = {
     {
       title: "签发令牌",
       subtitle: "绑定到 Pod，由 kubelet 刷新",
-      body: "node-1 上的 kubelet 开始准备 Pod 的卷。为了投射令牌，它调用 TokenRequest API，请求为 ServiceAccount uploader 签发一枚受众为 sts.amazonaws.com、有效期 24 小时且绑定当前 Pod 的令牌。API 服务器签发 JWT，kubelet 将它写入卷中。解码后能看到是谁签发的、令牌代表谁、谁可以接收它。Kubernetes 验证时会检查绑定的 Pod 是否还在。kubelet 则会在令牌到期前提前换新。",
+      body: "node-1 上的 kubelet 开始准备 Pod 的卷。为了投射令牌，它调用 TokenRequest API，请求为 ServiceAccount uploader 签发一枚受众为 sts.amazonaws.com、有效期 24 小时且绑定当前 Pod 的令牌。API Server 签发 JWT，kubelet 将它写入卷中。解码后能看到是谁签发的、令牌代表谁、谁可以接收它。Kubernetes 验证时会检查绑定的 Pod 是否还在。kubelet 则会在令牌到期前提前换新。",
       facts: [
         ["请求", "TokenRequest · 受众 sts.amazonaws.com"],
         ["绑定对象", `Pod ${POD} 的 UID`],
@@ -138,19 +138,19 @@ export const podCloudCredentials: Lesson = {
       events: [
         ev({
           id: "pc7", at: 61000, src: K1, dst: API, layer: "api", size: "0.4 KB", title: "请求令牌", path: ["node1", "api"],
-          says: "kubelet 请 API 服务器为这个 Pod 签发令牌，并指定 STS 要求的受众。",
+          says: "kubelet 请 API Server 为这个 Pod 签发令牌，并指定 STS 要求的受众。",
           info: "POST /api/v1/namespaces/shop/serviceaccounts/uploader/token",
           decoded: [sec("TokenRequest 的 spec", [["audiences", "[sts.amazonaws.com]", true], ["expirationSeconds", "86400"], ["boundObjectRef", `Pod ${POD} · uid 5c1e…`]])],
         }),
         ev({
           id: "pc8", at: 61010, src: API, dst: K1, layer: "api", size: "1.1 KB", title: "已签名的 JWT", path: ["api", "node1"],
-          says: "API 服务器签发令牌，kubelet 把它写入 Pod 的卷。",
+          says: "API Server 签发令牌，kubelet 把它写入 Pod 的卷。",
           info: `${TOKEN_PATH} · eyJhbGciOiJSUzI1NiIs…`,
           decoded: [
             sec("头部", [["alg", "RS256"], ["kid", "密钥 ID · 在 JWKS 中公布"]]),
-            sec("声明（claims）", [["iss", ISSUER, true], ["sub", "system:serviceaccount:shop:uploader", true], ["aud", "[sts.amazonaws.com]", true], ["exp", "当前时间 + 24 小时"], ["kubernetes.io", `命名空间 shop · Pod ${POD} 及其 UID · ServiceAccount uploader 及其 UID`]]),
+            sec("声明（claims）", [["iss", ISSUER, true], ["sub", "system:serviceaccount:shop:uploader", true], ["aud", "[sts.amazonaws.com]", true], ["exp", "当前时间 + 24 小时"], ["kubernetes.io", `Namespace shop · Pod ${POD} 及其 UID · ServiceAccount uploader 及其 UID`]]),
           ],
-          note: "绑定的 Pod 删除后，API 服务器会停止接受对应令牌。STS 不会回头查询 Kubernetes，因此 AWS 仍有可能接受这枚令牌，直到它的 exp 到期。",
+          note: "绑定的 Pod 删除后，API Server 会停止接受对应令牌。STS 不会回头查询 Kubernetes，因此 AWS 仍有可能接受这枚令牌，直到它的 exp 到期。",
         }),
       ],
     },
@@ -216,7 +216,7 @@ export const podCloudCredentials: Lesson = {
     {
       title: "发起调用",
       subtitle: "已签名的 PutObject",
-      body: "SDK 使用临时密钥按 AWS Signature Version 4 为上传请求签名，同时带上会话令牌。S3 验证签名，并通过 IAM 权限检查确认该角色可以向 kubelearn-uploads 写入对象。启用相应数据事件记录后，CloudTrail 会留下发起调用的角色会话信息，审计时可据此追溯对应的服务账号。一小时到期前，SDK 会重新读取由 kubelet 持续更新的令牌文件，再次调用 STS。",
+      body: "SDK 使用临时密钥按 AWS Signature Version 4 为上传请求签名，同时带上会话令牌。S3 验证签名，并通过 IAM 权限检查确认该角色可以向 kubelearn-uploads 写入对象。启用相应数据事件记录后，CloudTrail 会留下发起调用的角色会话信息，审计时可据此追溯对应的 ServiceAccount。一小时到期前，SDK 会重新读取由 kubelet 持续更新的令牌文件，再次调用 STS。",
       facts: [
         ["请求", "PUT /orders/8812.pdf · kubelearn-uploads"],
         ["签名方式", "SigV4 · 使用临时密钥"],
@@ -243,7 +243,7 @@ export const podCloudCredentials: Lesson = {
     {
       title: "其他选择",
       subtitle: "为什么不直接存一把访问密钥",
-      body: "EKS 还提供 Pod Identity，可以省去配置 OIDC 提供商的步骤。它通过 DaemonSet 在各节点部署代理，在链路本地地址响应凭据请求，再通过 EKS API 将角色关联到 ServiceAccount，无需在信任策略中指定集群的 OIDC 签发者。Google Cloud 的 GKE 工作负载身份联合和 Azure 的 Workload ID 思路也相近。这些方式都能避免在 Secret 中长期存放访问密钥，减少密钥泄露、忘记轮换或遗留旧密钥的风险。",
+      body: "EKS 还提供 Pod Identity，可以省去配置 OIDC 提供商的步骤。它通过 DaemonSet 在各 Node 部署代理，在链路本地地址响应凭据请求，再通过 EKS API 将角色关联到 ServiceAccount，无需在信任策略中指定集群的 OIDC 签发者。Google Cloud 的 GKE 工作负载身份联合和 Azure 的 Workload ID 思路也相近。这些方式都能避免在 Secret 中长期存放访问密钥，减少密钥泄露、忘记轮换或遗留旧密钥的风险。",
       facts: [
         ["EKS Pod Identity", "代理在 169.254.170.23 · 无需 OIDC 提供商"],
         ["GKE", "工作负载身份联合"],
@@ -276,7 +276,7 @@ export const podCloudCredentials: Lesson = {
   timingNote: "时间来自一次示例运行。STS 会缓存签发者的公钥，因此大部分调用都可以跳过获取公钥的步骤。",
   summary: {
     title: "用令牌换取角色凭据",
-    body: "Pod 无需预存 AWS 长期密钥。API 服务器签发面向 STS 的短期令牌，写明 Pod 的 ServiceAccount。kubelet 负责刷新它，Webhook 告诉 SDK 去哪里读取它。AWS 能够验证令牌，是因为签发者公布了公钥，IAM 角色的信任策略也明确规定了哪个主体可以申请角色。换来的凭据能用一小时，整个流程会自动重复。",
+    body: "Pod 无需预存 AWS 长期密钥。API Server 签发面向 STS 的短期令牌，写明 Pod 的 ServiceAccount。kubelet 负责刷新它，Webhook 告诉 SDK 去哪里读取它。AWS 能够验证令牌，是因为签发者公布了公钥，IAM 角色的信任策略也明确规定了哪个主体可以申请角色。换来的凭据能用一小时，整个流程会自动重复。",
     facts: [
       ["身份", "投射的 ServiceAccount 令牌 · aud 为 sts.amazonaws.com"],
       ["信任", "IAM OIDC 提供商 · 角色信任策略限制 sub"],

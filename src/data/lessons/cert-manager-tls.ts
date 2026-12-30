@@ -56,7 +56,7 @@ export const certManagerTls: Lesson = {
   overview: {
     body: "在“Ingress 与 Gateway API”那一课中，ingress-nginx 为 shop.example.com 提供了 Let's Encrypt 签发的证书，保存在名为 tls-shop 的 Secret 里。这张证书是 cert-manager 自动申请的。为了拿到它，cert-manager 得向 Let's Encrypt 证明自己能控制 shop.example.com。先由 Ingress 上的一条注解生成 Certificate，再创建 ACME 订单。订单要求指定 URL 返回一段内容，一个小 Pod 负责应答。Let's Encrypt 从互联网访问这个 URL，验证通过后，签好的证书链写进 Secret。60 天后，整个过程还会自动再来一次。",
     facts: [
-      ["cert-manager", "v1.20 · cert-manager 命名空间 · 位于 node-1"],
+      ["cert-manager", "v1.20 · cert-manager Namespace · 位于 node-1"],
       ["签发方", "Let's Encrypt · 生产环境目录 · ACME"],
       ["证明方式", "HTTP-01 · 在 /.well-known/acme-challenge/ 下提供验证文件"],
       ["结果", "Secret tls-shop · 有效期 90 天 · 第 60 天续期"],
@@ -68,9 +68,9 @@ export const certManagerTls: Lesson = {
       subtitle: "配置 ClusterIssuer",
       body: "先告诉 cert-manager 去哪里申请证书。ClusterIssuer 是 cert-manager 安装的一种自定义资源。这里的配置指定了 Let's Encrypt 的生产环境目录、保存账号密钥的 Secret，以及证明域名控制权的方法，即通过 Ingress 类 nginx 完成 HTTP-01 验证。cert-manager 发现新的签发方配置后，生成私钥，向 Let's Encrypt 注册一个 ACME 账号。从此，它发给 Let's Encrypt 的相关请求都会用这把密钥签名。Let's Encrypt 通过对应的公钥识别这个账号。",
       facts: [
-        ["资源类型", "ClusterIssuer · cert-manager.io/v1 · 任意命名空间可使用"],
+        ["资源类型", "ClusterIssuer · cert-manager.io/v1 · 任意 Namespace 可使用"],
         ["服务器", `${ACME}/directory`],
-        ["账号密钥", "保存在 cert-manager 命名空间的 Secret letsencrypt-prod-account-key"],
+        ["账号密钥", "保存在 cert-manager Namespace 的 Secret letsencrypt-prod-account-key"],
         ["验证方式", "http01 · ingressClassName nginx"],
       ],
       view: "cluster",
@@ -83,7 +83,7 @@ export const certManagerTls: Lesson = {
           res: { "cm-issuer": issuer("尚未就绪", "creating") },
           decoded: [
             sec("ClusterIssuer letsencrypt-prod", [["spec.acme.server", `${ACME}/directory`, true], ["spec.acme.privateKeySecretRef", "letsencrypt-prod-account-key"], ["spec.acme.solvers[0]", "http01.ingress.ingressClassName: nginx"], ["spec.acme.email", "未填写"]]),
-            sec("为什么用 ClusterIssuer", [["Issuer", "仅为本命名空间的 Certificate 签发证书"], ["ClusterIssuer", "为所有命名空间签发证书 · 自己的 Secret 保存在 cert-manager 的命名空间中"]]),
+            sec("为什么用 ClusterIssuer", [["Issuer", "仅为本 Namespace 的 Certificate 签发证书"], ["ClusterIssuer", "为所有 Namespace 签发证书 · 自己的 Secret 保存在 cert-manager 的 Namespace 中"]]),
           ],
           note: "email 字段是可选的。Let's Encrypt 在 2025 年停止通过电子邮件发送证书到期提醒，所以这个地址主要用于账号相关的联系。",
         }),
@@ -120,7 +120,7 @@ export const certManagerTls: Lesson = {
     {
       title: "从注解生成证书对象",
       subtitle: "ingress-shim 创建 Certificate",
-      body: "商店的 Ingress 已经在 tls 下列出 shop.example.com，并指定 secretName 为 tls-shop。你再加一条注解 cert-manager.io/cluster-issuer: letsencrypt-prod，cert-manager 中的 ingress-shim 就会发现它。它根据 tls.hosts 取出域名，根据 secretName 取出目标 Secret 名，再从注解获取签发方，创建一个归这条 Ingress 所有的 Certificate 对象。负责 Certificate 的控制器发现 Secret tls-shop 还不存在，于是启动签发流程。它先生成一把新私钥，暂存在临时 Secret 里，然后用对应的公钥生成证书签名请求，并创建 CertificateRequest。",
+      body: "商店的 Ingress 已经在 tls 下列出 shop.example.com，并指定 secretName 为 tls-shop。你再加一条注解 cert-manager.io/cluster-issuer: letsencrypt-prod，cert-manager 中的 ingress-shim 就会发现它。它根据 tls.hosts 取出域名，根据 secretName 取出目标 Secret 名，再从注解获取签发方，创建一个归这条 Ingress 所有的 Certificate 对象。负责 Certificate 的 Controller 发现 Secret tls-shop 还不存在，于是启动签发流程。它先生成一把新私钥，暂存在临时 Secret 里，然后用对应的公钥生成证书签名请求，并创建 CertificateRequest。",
       facts: [
         ["注解", "cert-manager.io/cluster-issuer: letsencrypt-prod"],
         ["Certificate", "tls-shop · dnsNames [shop.example.com] · 归 Ingress shop 所有"],
@@ -137,7 +137,7 @@ export const certManagerTls: Lesson = {
           res: { "shop-ing": ing("shop.example.com") },
           decoded: [
             sec("Ingress shop", [["注解", "cert-manager.io/cluster-issuer: letsencrypt-prod", true], ["spec.ingressClassName", "nginx"], ["spec.tls[0].hosts", "[shop.example.com]"], ["spec.tls[0].secretName", "tls-shop · 尚不存在"]]),
-            sec("与此同时", [["ingress-nginx", "为该主机名返回控制器自己的自签名证书"], ["浏览器", "Kubernetes Ingress Controller Fake Certificate · 浏览器显示警告页"]]),
+            sec("与此同时", [["ingress-nginx", "为该主机名返回 Controller 自己的自签名证书"], ["浏览器", "Kubernetes Ingress Controller Fake Certificate · 浏览器显示警告页"]]),
           ],
         }),
         ev({
@@ -153,19 +153,19 @@ export const certManagerTls: Lesson = {
         }),
         ev({
           id: "cm8", at: 60080, src: CM, dst: API, layer: "api", size: "0.4 KB", title: "缺少 Secret，开始签发", path: ["node1", "api"],
-          says: "Certificate 控制器找不到 Secret tls-shop，把状态条件设为 Issuing。",
+          says: "Certificate Controller 找不到 Secret tls-shop，把状态条件设为 Issuing。",
           info: "PATCH /apis/cert-manager.io/v1/namespaces/default/certificates/tls-shop/status",
           decoded: [sec("状态", [["conditions[Ready]", "False · DoesNotExist"], ["conditions[Issuing]", "True · Issuing certificate as Secret does not exist", true]])],
         }),
         ev({
           id: "cm9", at: 60120, src: CM, dst: API, layer: "api", size: "1.9 KB", title: "暂存新私钥", path: ["node1", "api"],
-          says: "控制器生成私钥，先保存在临时 Secret 中，等证书签好后再配对使用。",
+          says: "Controller 生成私钥，先保存在临时 Secret 中，等证书签好后再配对使用。",
           info: `POST /api/v1/namespaces/default/secrets  ${NEXT_KEY}`,
           decoded: [sec(`Secret ${NEXT_KEY}`, [["标签", "cert-manager.io/next-private-key: \"true\""], ["data.tls.key", "RSA 2048 · 新生成，尚未使用", true], ["为什么分开存放", "对应的证书尚未签发，不能先把这把私钥放进 tls-shop"]])],
         }),
         ev({
           id: "cm10", at: 60160, src: CM, dst: API, layer: "api", size: "2.2 KB", title: "创建 CertificateRequest", path: ["node1", "api"],
-          says: "控制器为 shop.example.com 创建证书签名请求，用刚生成的私钥签名。",
+          says: "Controller 为 shop.example.com 创建证书签名请求，用刚生成的私钥签名。",
           info: "POST /apis/cert-manager.io/v1/namespaces/default/certificaterequests  tls-shop-1",
           res: { "cm-cr": cr(1, "Approved", "creating") },
           decoded: [
@@ -250,7 +250,7 @@ export const certManagerTls: Lesson = {
             sec("Pod", [["image", "quay.io/jetstack/cert-manager-acmesolver:v1.20"], ["args", `--listen-port=8089 --domain=shop.example.com --token=${TOKEN.slice(0, 10)}… --key=…`, true], ["resources", "10m CPU, 64Mi"]]),
             sec("请求入口", [["Service", "cm-acme-http-solver-9fz2q · NodePort · 端口 8089"], ["Ingress 路径", CHALLENGE_PATH, true], ["注解", "nginx.ingress.kubernetes.io/whitelist-source-range: 0.0.0.0/0,::/0"]]),
           ],
-          note: "为什么单独建 Ingress？直接修改商店已有的 Ingress 可能影响原有路由。如果控制器会给每条 Ingress 分配独立 IP，可以用 acme.cert-manager.io/http01-edit-in-place 注解，让 cert-manager 改为在现有 Ingress 上添加路径。",
+          note: "为什么单独建 Ingress？直接修改商店已有的 Ingress 可能影响原有路由。如果 Controller 会给每条 Ingress 分配独立 IP，可以用 acme.cert-manager.io/http01-edit-in-place 注解，让 cert-manager 改为在现有 Ingress 上添加路径。",
         }),
         ev({
           id: "cm17", at: 61050, src: API, dst: NGINX, layer: "control", size: "1.8 KB", title: "nginx 新增路径", path: ["cm.api", "cm.nginx"],
@@ -337,14 +337,14 @@ export const certManagerTls: Lesson = {
           says: "cert-manager 删除 solver Pod 及其 Service 和 Ingress。ingress-nginx 移除验证路径。",
           info: "DELETE pod/cm-acme-http-solver-x7k9d · service/… · ingress/…",
           pods: { node1: ["other", "other", "v1", "terminating"] },
-          decoded: [sec("已移除", [["Pod", SOLVER_POD, true], ["Service 和 Ingress", "cm-acme-http-solver-9fz2q · …-r5lwm"], ["Challenge 的终结器", "finalizer.acme.cert-manager.io · 应答组件已清理，可以移除终结器"]])],
+          decoded: [sec("已移除", [["Pod", SOLVER_POD, true], ["Service 和 Ingress", "cm-acme-http-solver-9fz2q · …-r5lwm"], ["Challenge 的 finalizer", "finalizer.acme.cert-manager.io · 应答组件已清理，可以移除 finalizer"]])],
         }),
       ],
     },
     {
       title: "证书签发",
       subtitle: "完成订单，写入 Secret",
-      body: "回到集群视图。订单已准备好，cert-manager 把创建 CertificateRequest 时就备好的 CSR 发送到 finalize URL。Let's Encrypt 使用 CSR 中的公钥为 shop.example.com 签发一张有效期 90 天的证书，返回下载地址。cert-manager 下载包含站点证书和签发它的中间证书的证书链，再沿对象关系逐级更新状态。Order 变成 valid，CertificateRequest 进入 Ready，Certificate 控制器把证书链和先前暂存的私钥写入 Secret tls-shop，随后删除临时的私钥 Secret。",
+      body: "回到集群视图。订单已准备好，cert-manager 把创建 CertificateRequest 时就备好的 CSR 发送到 finalize URL。Let's Encrypt 使用 CSR 中的公钥为 shop.example.com 签发一张有效期 90 天的证书，返回下载地址。cert-manager 下载包含站点证书和签发它的中间证书的证书链，再沿对象关系逐级更新状态。Order 变成 valid，CertificateRequest 进入 Ready，Certificate Controller 把证书链和先前暂存的私钥写入 Secret tls-shop，随后删除临时的私钥 Secret。",
       facts: [
         ["完成订单", "POST 提交 CSR · 订单从 processing 变为 valid"],
         ["证书", "CN shop.example.com · 90 天 · RSA 2048"],
@@ -399,7 +399,7 @@ export const certManagerTls: Lesson = {
     {
       title: "开始提供证书",
       subtitle: "ingress-nginx 在内存中切换证书",
-      body: "ingress-nginx 会监听各条 Ingress 引用的 Secret，tls-shop 也在其中。新 Secret 很快就送达了。控制器把证书加载到内存，开始为 shop.example.com 提供它，无需重启或重新加载 nginx 配置。下一位访客在 TLS 握手中收到有效证书，浏览器的警告就消失了。这正是“Ingress 与 Gateway API”那一课开头用到的 Secret。",
+      body: "ingress-nginx 会监听各条 Ingress 引用的 Secret，tls-shop 也在其中。新 Secret 很快就送达了。Controller 把证书加载到内存，开始为 shop.example.com 提供它，无需重启或重新加载 nginx 配置。下一位访客在 TLS 握手中收到有效证书，浏览器的警告就消失了。这正是“Ingress 与 Gateway API”那一课开头用到的 Secret。",
       facts: [
         ["监听事件", "ADDED Secret tls-shop"],
         ["加载方式", "写入内存 · 无需重载 nginx"],
@@ -421,7 +421,7 @@ export const certManagerTls: Lesson = {
           says: "访客打开 https://shop.example.com，ClientHello 中带着主机名。",
           info: "TLS ClientHello · server_name = shop.example.com",
           frame: [layer("Ethernet", "MAC 地址", 14), layer("IPv4", `${VISITOR} → 10.244.1.20`, 20), layer("TCP", "52910 → 443", 20), layer("TLS", "ClientHello", 283)],
-          decoded: [sec("TLS ClientHello", [["server_name (SNI)", "shop.example.com", true], ["经过", "经负载均衡器转到 node-1 上的控制器 Pod"]])],
+          decoded: [sec("TLS ClientHello", [["server_name (SNI)", "shop.example.com", true], ["经过", "经负载均衡器转到 node-1 上的 Controller Pod"]])],
         }),
         ev({
           id: "cm34", at: 90012, src: NGINX, dst: "visitor", layer: "net", size: "3.4 KB", title: "新证书生效", path: ["node1", "visitor"],
@@ -438,7 +438,7 @@ export const certManagerTls: Lesson = {
     {
       title: "六十天后",
       subtitle: "自动再来一遍",
-      body: "无需有人记住到期日期。到第 60 天，距离 notAfter 还剩三分之一有效期，Certificate 的 renewalTime 到了，控制器再次设置 Issuing。因为 rotationPolicy 是 Always，它会生成一把新私钥，再创建下一版 CertificateRequest，名为 tls-shop-2。后面还是同样的流程，创建 Order 和 HTTP-01 Challenge，临时启动 solver，等待 Let's Encrypt 验证并签发新证书链。原来的 Secret tls-shop 被原地更新，从下一次握手起 ingress-nginx 就使用新证书。Let's Encrypt 计划逐步缩短证书有效期，到 2028 年缩至 45 天。按有效期的三分之二计算续期时间，仍然适用。",
+      body: "无需有人记住到期日期。到第 60 天，距离 notAfter 还剩三分之一有效期，Certificate 的 renewalTime 到了，Controller 再次设置 Issuing。因为 rotationPolicy 是 Always，它会生成一把新私钥，再创建下一版 CertificateRequest，名为 tls-shop-2。后面还是同样的流程，创建 Order 和 HTTP-01 Challenge，临时启动 solver，等待 Let's Encrypt 验证并签发新证书链。原来的 Secret tls-shop 被原地更新，从下一次握手起 ingress-nginx 就使用新证书。Let's Encrypt 计划逐步缩短证书有效期，到 2028 年缩至 45 天。按有效期的三分之二计算续期时间，仍然适用。",
       facts: [
         ["触发点", "renewalTime · notAfter 减去有效期的三分之一"],
         ["新建", "私钥 · CertificateRequest tls-shop-2 · Order · Challenge"],
@@ -450,14 +450,14 @@ export const certManagerTls: Lesson = {
       events: [
         ev({
           id: "cm35", at: RENEW, src: CM, dst: API, layer: "api", size: "0.4 KB", title: "到达续期时间", path: ["node1", "api"],
-          says: "到了 renewalTime，Certificate 控制器再次设置 Issuing。",
+          says: "到了 renewalTime，Certificate Controller 再次设置 Issuing。",
           info: "PATCH certificates/tls-shop/status",
           res: { "cm-cert": cert("Issuing · 续期中") },
           decoded: [sec("状态", [["conditions[Issuing]", "True · Renewing certificate as renewal was scheduled", true], ["conditions[Ready]", "仍为 True · 旧证书还剩 30 天"]])],
         }),
         ev({
           id: "cm36", at: RENEW + 200, src: CM, dst: API, layer: "api", size: "2.2 KB", title: "新私钥和新请求", path: ["node1", "api"],
-          says: "控制器生成新私钥并创建 CertificateRequest tls-shop-2，重新开始 ACME 签发流程。",
+          says: "Controller 生成新私钥并创建 CertificateRequest tls-shop-2，重新开始 ACME 签发流程。",
           info: "POST secrets（下一个私钥）· POST certificaterequests tls-shop-2",
           res: { "cm-cr": cr(2, "Approved · 新订单", "creating") },
           decoded: [

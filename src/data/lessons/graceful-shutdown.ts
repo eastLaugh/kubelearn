@@ -24,7 +24,7 @@ export const gracefulShutdown: Lesson = {
     [POD]: "Pod p8m4z", "web-…-x2kqp": "Pod x2kqp", [CLIENT]: "client",
   },
   overview: {
-    body: "删除 Pod 时，两件事同时开始。控制平面要把它从 Service 的可用端点中移除，kubelet 则要停止容器。两边进度不同步，所以应用开始关闭后仍可能收到请求。优雅关闭的关键，是在转发规则更新期间让应用再服务一会儿。这里的时间取自一次示例运行，Kubernetes 并不保证变更会在这些时间内传播完毕。",
+    body: "删除 Pod 时，两件事同时开始。Control Plane 要把它从 Service 的可用端点中移除，kubelet 则要停止容器。两边进度不同步，所以应用开始关闭后仍可能收到请求。优雅关闭的关键，是在转发规则更新期间让应用再服务一会儿。这里的时间取自一次示例运行，Kubernetes 并不保证变更会在这些时间内传播完毕。",
     facts: [
       ["Pod", `${POD} · 删除时每分钟处理 12 个请求`],
       ["宽限期", "terminationGracePeriodSeconds 30"],
@@ -37,11 +37,11 @@ export const gracefulShutdown: Lesson = {
     {
       title: "两边同时开始",
       subtitle: "没有组件负责同步进度",
-      body: `删除请求到达后，两个流程并行推进。在控制平面，EndpointSlice 控制器将 10.244.2.18 从 web 服务的可用端点中移除。在节点上，kubelet 开始 30 秒的终止倒计时。问题出在两者之间。各节点上的 kube-proxy 都要收到端点变化并改写 iptables 规则，新连接才不会再被送到这里。这段时间取决于 watch 传递事件的延迟、kube-proxy 等待下一次同步的时间，以及实际写入规则的耗时。minSyncPeriod 只影响其中第二项。`,
+      body: `删除请求到达后，两个流程并行推进。在 Control Plane，EndpointSlice Controller 将 10.244.2.18 从 Service web 的可用端点中移除。在 Node 上，kubelet 开始 30 秒的终止倒计时。问题出在两者之间。各 Node 上的 kube-proxy 都要收到端点变化并改写 iptables 规则，新连接才不会再被送到这里。这段时间取决于 watch 传递事件的延迟、kube-proxy 等待下一次同步的时间，以及实际写入规则的耗时。minSyncPeriod 只影响其中第二项。`,
       facts: [
         ["流程一", "端点从可用列表中移除"],
         ["流程二", "kubelet 开始 30 秒倒计时"],
-        ["中间环节", "各节点的 kube-proxy 都要更新规则"],
+        ["中间环节", "各 Node 的 kube-proxy 都要更新规则"],
         ["时间差", "事件传递 + 等待同步 + 写入规则 · 无固定上限"],
       ],
       view: "cluster",
@@ -62,9 +62,9 @@ export const gracefulShutdown: Lesson = {
         }),
         ev({
           id: "gs3", at: 25, src: PROXY, dst: PROXY, layer: "net", size: " - ", title: "收到通知，尚未生效", path: ["node1", "node1"],
-          says: "本例中 node-1 上的 kube-proxy 在 25 ms 内就收到了事件，但规则还没有改写。其他节点也可能晚些才收到。",
+          says: "本例中 node-1 上的 kube-proxy 在 25 ms 内就收到了事件，但规则还没有改写。其他 Node 也可能晚些才收到。",
           info: "EndpointSlice 变更已入队，尚未更新 iptables",
-          decoded: [sec("变更传播", [["watch 推送", "这里约为 15 ms · 没有固定上限"], ["minSyncPeriod", "1 秒 · 两次同步的最短间隔，实际可能更长", true], ["写入规则", "开始同步后，写入规则本身也需要时间"], ["每个节点", "各自按自己的节奏同步"], ["在此之前", "DNAT 仍可能选中正在终止的 Pod"]])],
+          decoded: [sec("变更传播", [["watch 推送", "这里约为 15 ms · 没有固定上限"], ["minSyncPeriod", "1 秒 · 两次同步的最短间隔，实际可能更长", true], ["写入规则", "开始同步后，写入规则本身也需要时间"], ["每个 Node", "各自按自己的节奏同步"], ["在此之前", "DNAT 仍可能选中正在终止的 Pod"]])],
           note: "minSyncPeriod 控制两次规则同步的最小间隔，无法限制 watch 事件多晚到达，或写规则要花多久。所以设置 1 秒不代表 1 秒内一定能更新。很多通过 Service 提供服务的 Pod 会用 preStop 延迟关闭，就是因为有这段时间差。",
         }),
       ],
@@ -106,12 +106,12 @@ export const gracefulShutdown: Lesson = {
     {
       title: "preStop 钩子",
       subtitle: "给规则更新留出时间",
-      body: `现在看这个 Pod 实际使用的配置。回到 node-2，kubelet 在发出终止信号前先运行 preStop 钩子 sleep 5。这五秒钟内，应用照常接收请求，先前的端点变化有时间传到各节点。不过 kubelet 不会逐个询问 kube-proxy 是否已经更新规则。时间一到，即使还有节点落后，也会继续发送 SIGTERM。等待本身要占用宽限期。总共 30 秒，preStop 用去 5 秒，就剩 25 秒给应用处理 SIGTERM 和在途请求。`,
+      body: `现在看这个 Pod 实际使用的配置。回到 node-2，kubelet 在发出终止信号前先运行 preStop 钩子 sleep 5。这五秒钟内，应用照常接收请求，先前的端点变化有时间传到各 Node。不过 kubelet 不会逐个询问 kube-proxy 是否已经更新规则。时间一到，即使还有 Node 落后，也会继续发送 SIGTERM。等待本身要占用宽限期。总共 30 秒，preStop 用去 5 秒，就剩 25 秒给应用处理 SIGTERM 和在途请求。`,
       facts: [
         ["钩子", "exec sleep 5"],
         ["等待时能否服务", "可以 · 监听端口仍然打开"],
         ["时间分配", "30 秒 = 5 秒 preStop + 25 秒处理剩余请求"],
-        ["确认了什么", "没有确认 · 节点不会回报规则进度"],
+        ["确认了什么", "没有确认 · Node 不会回报规则进度"],
         ["没有钩子时", "t=0 即发送 SIGTERM，此时可能仍是旧规则"],
       ],
       view: "node2",
@@ -125,9 +125,9 @@ export const gracefulShutdown: Lesson = {
         }),
         ev({
           id: "gs8", at: 5200, src: KUBELET, dst: POD, layer: "node", size: "0.1 KB", title: "钩子执行完毕", path: ["n2.kubelet", "n2.podB"],
-          says: "等待结束。kubelet 继续关闭流程，不会检查每个节点的规则是否已经改变。",
+          says: "等待结束。kubelet 继续关闭流程，不会检查每个 Node 的规则是否已经改变。",
           info: "preStop 执行完毕 · 宽限期还剩约 25 秒",
-          decoded: [sec("当前进展", [["争取到的时间", "5 s", true], ["所有节点上的规则", "假定已经更新 · 未实际检查"], ["更新较慢的节点", "仍然能把新连接发到这里"], ["剩余宽限时间", "≈ 25 s"], ["下一步", "无论哪种情况都会发送 SIGTERM"]])],
+          decoded: [sec("当前进展", [["争取到的时间", "5 s", true], ["所有 Node 上的规则", "假定已经更新 · 未实际检查"], ["更新较慢的 Node", "仍然能把新连接发到这里"], ["剩余宽限时间", "≈ 25 s"], ["下一步", "无论哪种情况都会发送 SIGTERM"]])],
           note: "sleep 结束只能说明过去了五秒。应根据实测延迟选择等待时间，给后面的收尾工作留足宽限期，并让客户端通过重试应对遗漏的情况。",
         }),
       ],
@@ -188,7 +188,7 @@ export const gracefulShutdown: Lesson = {
       ],
     },
   ],
-  timingNote: "图中的时间是本例的假设值。watch 事件传递和写入规则都没有固定耗时上限。等待结束取决于定时器，和各节点是否已经完成更新无关。",
+  timingNote: "图中的时间是本例的假设值。watch 事件传递和写入规则都没有固定耗时上限。等待结束取决于定时器，和各 Node 是否已经完成更新无关。",
   timing: [
     { value: "t1", label: "端点移除 → kube-proxy 收到事件", layer: "net", start: 0, duration: 25 },
     { value: "t2", label: "没有钩子时，连接重置后重试", layer: "drop", start: 60, duration: 60 },
@@ -198,7 +198,7 @@ export const gracefulShutdown: Lesson = {
   ],
   summary: {
     title: "给两边留出重叠时间",
-    body: "控制平面撤下端点，各节点按自己的进度更新转发规则，应用进程也按自己的进度处理剩余请求。preStop 给规则传播留出时间，却无法确认是否全部更新。SIGTERM 请进程开始收尾，30 秒宽限期则规定可用时间。这些措施能降低连接被重置的概率，仍无法完全消除它，所以客户端还需要能安全地重试。",
+    body: "Control Plane 撤下端点，各 Node 按自己的进度更新转发规则，应用进程也按自己的进度处理剩余请求。preStop 给规则传播留出时间，却无法确认是否全部更新。SIGTERM 请进程开始收尾，30 秒宽限期则规定可用时间。这些措施能降低连接被重置的概率，仍无法完全消除它，所以客户端还需要能安全地重试。",
     facts: [
       ["用时", "本例共 30 秒，实际约用 7 秒"],
       ["preStop", "留出传播时间，无法确认完成"],

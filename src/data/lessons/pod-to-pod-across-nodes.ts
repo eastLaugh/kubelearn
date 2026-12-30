@@ -9,12 +9,12 @@ const X2KQP_MAC = "6e:9c:b0:3f:a2:17"
 export const podToPodAcrossNodes: Lesson = {
   id: "pod-to-pod-across-nodes",
   lang: "zh-CN",
-  title: "不同节点上的 Pod 如何通信",
+  title: "不同 Node 上的 Pod 如何通信",
   subtitle: "VXLAN 叠加网络",
   category: "network",
   seo: {
     title: "Kubernetes 如何逐包转发 VXLAN 流量",
-    description: "看一个包怎样从一个节点的 Pod 到达另一节点的 Pod。flannel 配置的 VXLAN 设备先封装 UDP 包，在对端解封装后继续转发。",
+    description: "看一个包怎样从一个 Node 的 Pod 到达另一 Node 的 Pod。flannel 配置的 VXLAN 设备先封装 UDP 包，在对端解封装后继续转发。",
   },
   actors: ["node1", "node2"],
   pods: { node1: ["other", "v1"], node2: ["other", "v1", "v1"] },
@@ -24,7 +24,7 @@ export const podToPodAcrossNodes: Lesson = {
     [X2KQP]: "Pod x2kqp", veth3b1c: "Pod x2kqp", "eth0 · Pod": "Pod x2kqp", web: "Pod x2kqp",
   },
   overview: {
-    body: "跨节点通信时，发送节点把原始数据包封装进另一个包，接收节点再把它拆出来。底层网络不认识 Pod IP。flannel 让各节点通过普通 UDP 流量传送整个 Pod 网络的数据。",
+    body: "跨 Node 通信时，发送 Node 把原始数据包封装进另一个包，接收 Node 再把它拆出来。底层网络不认识 Pod IP。flannel 让各 Node 通过普通 UDP 流量传送整个 Pod 网络的数据。",
     facts: [
       ["发送方", `${KQ9TW} · 10.244.1.12 · node-1`],
       ["接收方", `${X2KQP} · 10.244.2.17 · node-2`],
@@ -35,11 +35,11 @@ export const podToPodAcrossNodes: Lesson = {
   steps: [
     {
       title: "目标在其他子网",
-      subtitle: "Pod 交给网关，节点继续查路由",
-      body: "web-…-kq9tw 位于 10.244.1.0/24 子网，目标 10.244.2.17 在子网外。Pod 把 SYN 发往默认网关 10.244.1.1，也就是 cni0 网桥。节点查自己的路由表，发现前往 10.244.2.0/24 的流量要经过 flannel.1，下一跳为 10.244.2.0。flannel 已在邻居表中把这个地址永久映射到 node-2 的隧道端点，无需广播查找 MAC 地址。",
+      subtitle: "Pod 交给网关，Node 继续查路由",
+      body: "web-…-kq9tw 位于 10.244.1.0/24 子网，目标 10.244.2.17 在子网外。Pod 把 SYN 发往默认网关 10.244.1.1，也就是 cni0 网桥。Node 查自己的路由表，发现前往 10.244.2.0/24 的流量要经过 flannel.1，下一跳为 10.244.2.0。flannel 已在邻居表中把这个地址永久映射到 node-2 的隧道端点，无需广播查找 MAC 地址。",
       facts: [
         ["Pod 路由", "default via 10.244.1.1 (cni0)"],
-        ["节点路由", "10.244.2.0/24 via 10.244.2.0 dev flannel.1"],
+        ["Node 路由", "10.244.2.0/24 via 10.244.2.0 dev flannel.1"],
         ["邻居", "永久记录 · 不发送 ARP 请求"],
       ],
       view: "node1",
@@ -49,20 +49,20 @@ export const podToPodAcrossNodes: Lesson = {
           id: "ax1", at: 0, src: KQ9TW, dst: "cni0 · node-1", layer: "net", size: " - ", title: "默认路由", path: ["n1.podA", "n1.cni0"],
           says: "目标在 Pod 所在子网之外，SYN 被送到充当默认网关的网桥。",
           info: "10.244.2.17 不在 10.244.1.0/24 内 → 经由 10.244.1.1",
-          decoded: [sec("路由表 · Pod 网络命名空间", [["10.244.1.0/24", "dev eth0 src 10.244.1.12"], ["default", "via 10.244.1.1 dev eth0", true], ["结果", "交给节点上的网桥 cni0"]])],
+          decoded: [sec("路由表 · Pod 网络命名空间", [["10.244.1.0/24", "dev eth0 src 10.244.1.12"], ["default", "via 10.244.1.1 dev eth0", true], ["结果", "交给 Node 上的网桥 cni0"]])],
         }),
         ev({
-          id: "ax2", at: 0.01, src: "cni0 · node-1", dst: "flannel.1 · node-1", layer: "net", size: "74 B", title: "节点接手", path: ["n1.cni0", "n1.flannel"],
-          says: "节点查自己的路由表，找到叠加网络设备 flannel.1。",
+          id: "ax2", at: 0.01, src: "cni0 · node-1", dst: "flannel.1 · node-1", layer: "net", size: "74 B", title: "Node 接手", path: ["n1.cni0", "n1.flannel"],
+          says: "Node 查自己的路由表，找到叠加网络设备 flannel.1。",
           info: "宿主机路由 · 10.244.2.0/24 via 10.244.2.0 dev flannel.1",
-          decoded: [sec("路由表 · 节点网络命名空间", [["10.244.1.0/24", "dev cni0"], ["10.244.2.0/24", "via 10.244.2.0 dev flannel.1", true], ["叠加网络", "每个节点一个 /24，合在 10.244.0.0/16 中"]])],
+          decoded: [sec("路由表 · Node 网络命名空间", [["10.244.1.0/24", "dev cni0"], ["10.244.2.0/24", "via 10.244.2.0 dev flannel.1", true], ["叠加网络", "每个 Node 一个 /24，合在 10.244.0.0/16 中"]])],
         }),
         ev({
           id: "ax3", at: 0.02, src: "flannel.1 · node-1", dst: "flannel.1 · node-1", layer: "net", size: " - ", title: "10.244.2.0 在哪里", path: ["n1.flannel", "n1.flannel"],
           says: "flannel 已写入邻居记录，10.244.2.0 是 node-2 的隧道端点，无需发送 ARP 请求。",
           info: "neigh show 10.244.2.0 dev flannel.1 → PERMANENT",
           decoded: [sec("邻居表项", [["10.244.2.0", `PERMANENT · ${VTEP2_MAC}`, true], ["写入方", "node-2 加入时，由 node-1 上的 flanneld 写入"], ["网络上的 ARP 请求", "无"]])],
-          note: "flanneld 监听 Node 对象，读取各节点的 /24 子网和注解里的隧道端点（VTEP）信息，提前写好邻居表和转发数据库（FDB），隧道里就不需要再传地址发现流量。",
+          note: "flanneld 监听 Node 对象，读取各 Node 的 /24 子网和注解里的隧道端点（VTEP）信息，提前写好邻居表和转发数据库（FDB），隧道里就不需要再传地址发现流量。",
         }),
       ],
     },
@@ -101,8 +101,8 @@ export const podToPodAcrossNodes: Lesson = {
         }),
         ev({
           id: "ax7", at: 0.058, src: "flannel.1 · node-1", dst: "eth0 · node-1", layer: "net", size: "124 B", title: "交给 eth0", path: ["n1.flannel", "n1.eth0"],
-          says: "封装后的帧成为 UDP 载荷，交给节点的物理网卡。",
-          info: "UDP 套接字发送 → 节点的物理网卡",
+          says: "封装后的帧成为 UDP 载荷，交给 Node 的物理网卡。",
+          info: "UDP 套接字发送 → Node 的物理网卡",
           decoded: [sec("eth0 看到的包", [["源地址", "10.0.1.11:52301"], ["目标地址", "10.0.1.12:8472"], ["载荷", "82 B（VXLAN 头和内层帧）· 底层网络不解析"]])],
         }),
       ],
@@ -121,7 +121,7 @@ export const podToPodAcrossNodes: Lesson = {
       events: [
         ev({
           id: "ax8", at: 0.06, src: "node-1", dst: "node-2", layer: "net", size: "124 B", title: "普通 UDP 包", path: ["node1", "node2"],
-          says: "节点之间的网络只看到两台机器在传一个普通 UDP 包。",
+          says: "Node 之间的网络只看到两台机器在传一个普通 UDP 包。",
           info: "10.0.1.11:52301 → 10.0.1.12:8472",
           frame: [
             layer("Ethernet", "外层 MAC 地址", 14), layer("IPv4", "10.0.1.11 → 10.0.1.12", 20), layer("UDP", "52301 → 8472", 8), layer("VXLAN", "VNI 1", 8),
@@ -164,7 +164,7 @@ export const podToPodAcrossNodes: Lesson = {
     {
       title: "最后几跳",
       subtitle: "查路由、改写 MAC、通过网桥",
-      body: "接下来的过程与同节点通信相同。10.244.2.17 命中 10.244.2.0/24 dev cni0 这条路由。内核从邻居表查到 Pod 的 MAC，把帧的目标地址从 32:47:… 改为 6e:9c:b0:3f:a2:17。网桥将帧转发到 veth3b1c，另一端就是 web-…-x2kqp 内的 eth0。",
+      body: "接下来的过程与同 Node 通信相同。10.244.2.17 命中 10.244.2.0/24 dev cni0 这条路由。内核从邻居表查到 Pod 的 MAC，把帧的目标地址从 32:47:… 改为 6e:9c:b0:3f:a2:17。网桥将帧转发到 veth3b1c，另一端就是 web-…-x2kqp 内的 eth0。",
       facts: [
         ["路由", "10.244.2.0/24 dev cni0"],
         ["目标 MAC", "改为 6e:9c:…:17"],
@@ -175,7 +175,7 @@ export const podToPodAcrossNodes: Lesson = {
       events: [
         ev({
           id: "ax11", at: 0.38, src: "flannel.1 · node-2", dst: "cni0", layer: "net", size: "74 B", title: "路由到 cni0", path: ["n2.flannel", "n2.cni0"],
-          says: "目标就在本节点，接下来经网桥转发，与同节点通信相同。",
+          says: "目标就在本机，接下来经网桥转发，与同 Node 通信相同。",
           info: "10.244.2.17 匹配 10.244.2.0/24 dev cni0",
           decoded: [sec("路由与邻居表", [["路由", "10.244.2.0/24 dev cni0"], ["邻居表 · 10.244.2.17", X2KQP_MAC, true], ["改写后的目标 MAC", "32:47:… → 6e:9c:…"]])],
         }),
@@ -190,7 +190,7 @@ export const podToPodAcrossNodes: Lesson = {
     {
       title: "从接收方看",
       subtitle: "Pod 内看不到隧道",
-      body: "接收方 Pod 的 eth0 收到一个发往 10.244.2.17:8080 的 SYN，来源是 10.244.1.12:41244。在这个网络命名空间里，看不出数据包曾跨过节点。应用监听的套接字收到连接请求，内核从 eth0 发回 SYN-ACK。后续处理沿相同路径反向进行。",
+      body: "接收方 Pod 的 eth0 收到一个发往 10.244.2.17:8080 的 SYN，来源是 10.244.1.12:41244。在这个网络命名空间里，看不出数据包曾跨过 Node。应用监听的套接字收到连接请求，内核从 eth0 发回 SYN-ACK。后续处理沿相同路径反向进行。",
       facts: [
         ["看到的客户端", "10.244.1.12:41244"],
         ["对端身份", "普通邻居 · 看不到隧道"],
@@ -209,7 +209,7 @@ export const podToPodAcrossNodes: Lesson = {
           id: "ax14", at: 0.45, src: "eth0 · Pod", dst: "web", layer: "net", size: " - ", title: "接受连接", path: ["p.eth0", "p.app"],
           says: "应用接受连接，客户端看起来和 10.244.0.0/16 内的其他地址一样。",
           info: "accept() · 客户端 10.244.1.12:41244",
-          decoded: [sec("套接字", [["监听地址", "0.0.0.0:8080"], ["对端地址", "10.244.1.12:41244 · 另一个节点", true], ["应用能否区分本机和跨节点通信", "仅凭套接字信息无法区分"]])],
+          decoded: [sec("套接字", [["监听地址", "0.0.0.0:8080"], ["对端地址", "10.244.1.12:41244 · 另一个 Node", true], ["应用能否区分本机和跨 Node 通信", "仅凭套接字信息无法区分"]])],
         }),
         ev({
           id: "ax15", at: 0.5, src: "web", dst: "eth0 · Pod", layer: "net", size: "74 B", title: "SYN-ACK", path: ["p.app", "p.eth0"],
@@ -233,7 +233,7 @@ export const podToPodAcrossNodes: Lesson = {
       events: [
         ev({
           id: "ax16", at: 0.55, src: "node-2", dst: "node-1", layer: "net", size: "124 B", title: "再次封装", path: ["node2", "node1"],
-          says: "响应沿隧道返回，在两个节点之间仍是一个 UDP 包。",
+          says: "响应沿隧道返回，在两个 Node 之间仍是一个 UDP 包。",
           info: "UDP 10.0.1.12:52301 → 10.0.1.11:8472 [内层 SYN-ACK]",
           decoded: [
             sec("外层数据包", [["源地址", "10.0.1.12 · node-2"], ["目标地址", "10.0.1.11:8472 · node-1"]]),
@@ -244,14 +244,14 @@ export const podToPodAcrossNodes: Lesson = {
           id: "ax17", at: 0.85, src: "node-1", dst: "node-1", layer: "net", size: " - ", title: "连接建立", path: ["node1", "node1"],
           says: "node-1 解封装后把帧送入 kq9tw 的 veth，握手在约 0.85 ms 时完成。",
           info: "解封装 → cni0 → kq9tw · connect() 返回",
-          decoded: [sec("套接字 · kq9tw", [["状态", "SYN_SENT → ESTABLISHED", true], ["往返时间样本", "≈ 0.8 ms · 跨节点"]])],
+          decoded: [sec("套接字 · kq9tw", [["状态", "SYN_SENT → ESTABLISHED", true], ["往返时间样本", "≈ 0.8 ms · 跨 Node"]])],
           note: "两个 Pod 收发的都是普通的 10.244.x.x 数据包，看不到底层网络、UDP 和额外的 50 字节封装。",
         }),
       ],
     },
   ],
   timing: [
-    { value: "t1", label: "Pod → 网关 → 节点路由", layer: "net", start: 0, duration: 0.02 },
+    { value: "t1", label: "Pod → 网关 → Node 路由", layer: "net", start: 0, duration: 0.02 },
     { value: "t2", label: "封装", layer: "net", start: 0.04, duration: 0.02 },
     { value: "t3", label: "底层网络 · node-1 → node-2", layer: "net", start: 0.06, duration: 0.29 },
     { value: "t4", label: "解封装", layer: "net", start: 0.35, duration: 0.02 },
@@ -261,7 +261,7 @@ export const podToPodAcrossNodes: Lesson = {
   ],
   summary: {
     title: "隧道内外",
-    body: "底层网络只负责在两个节点 IP 之间传递 UDP 包，里面装着普通的 Pod 间数据包。发送方连接 10.244.2.17，收到的响应也来自这个地址。两个 Pod 看起来都在同一个扁平的 10.244.0.0/16 网络中。每个包要额外占用 50 字节，因此 Pod 的 MTU 为 1450。",
+    body: "底层网络只负责在两个 Node IP 之间传递 UDP 包，里面装着普通的 Pod 间数据包。发送方连接 10.244.2.17，收到的响应也来自这个地址。两个 Pod 看起来都在同一个扁平的 10.244.0.0/16 网络中。每个包要额外占用 50 字节，因此 Pod 的 MTU 为 1450。",
     facts: [
       ["额外开销", "50 B · IP 20 + UDP 8 + VXLAN 8 + 内层以太网 14"],
       ["底层网络所见", "10.0.1.11 ⇄ 10.0.1.12 · UDP 8472 · VNI 1"],

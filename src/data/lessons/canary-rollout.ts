@@ -36,7 +36,7 @@ export const canaryRollout: Lesson = {
     [`${NEW}-h4vzn`]: "web Pods", [`${OLD}-p8m4z`]: "web Pods",
   },
   overview: {
-    body: "滚动更新会逐步替换旧 Pod。即使新 Pod 通过了就绪探测，用户发起的请求也可能失败。金丝雀发布先让一小部分真实请求走新版本，观察效果再决定要不要全面切换。这里用 Argo Rollouts 的 Rollout 替代 Deployment。控制器通过 ingress-nginx 调整流量比例，向 Prometheus 查询请求成功率，发现异常时自动把流量切回稳定版。",
+    body: "滚动更新会逐步替换旧 Pod。即使新 Pod 通过了就绪探测，用户发起的请求也可能失败。金丝雀发布先让一小部分真实请求走新版本，观察效果再决定要不要全面切换。这里用 Argo Rollouts 的 Rollout 替代 Deployment。Controller 通过 ingress-nginx 调整流量比例，向 Prometheus 查询请求成功率，发现异常时自动把流量切回稳定版。",
     facts: [
       ["替换对象", "Deployment web → Rollout web"],
       ["流量分配", "由 ingress-nginx 读取第二个 Ingress 的权重"],
@@ -47,10 +47,10 @@ export const canaryRollout: Lesson = {
   steps: [
     {
       title: "改用 Rollout",
-      subtitle: "沿用 Pod 模板，换一个控制器执行发布",
-      body: "安装 Argo Rollouts 控制器，把 web 的 Deployment 换成 Rollout。两者用同一份 Pod 模板，Rollout 还列出了发布步骤，指定了稳定版服务 web、金丝雀服务 web-canary，以及把流量转到 web 的 Ingress。控制器先像 Deployment 控制器一样创建 ReplicaSet，再由 ReplicaSet 控制器创建 3 个 Pod。然后，控制器为两个 Service 分别指定要选中的副本集，并为金丝雀创建第二个 Ingress，初始流量为零。",
+      subtitle: "沿用 Pod 模板，换一个 Controller 执行发布",
+      body: "安装 Argo Rollouts Controller，把 web 的 Deployment 换成 Rollout。两者用同一份 Pod 模板，Rollout 还列出了发布步骤，指定了稳定版服务 web、金丝雀服务 web-canary，以及把流量转到 web 的 Ingress。Controller 先像 Deployment Controller 一样创建 ReplicaSet，再由 ReplicaSet Controller 创建 3 个 Pod。然后，Controller 为两个 Service 分别指定要选中的 ReplicaSet，并为金丝雀创建第二个 Ingress，初始流量为零。",
       facts: [
-        ["控制器", "argo-rollouts，在独立命名空间中以 Deployment 运行"],
+        ["Controller", "argo-rollouts，在独立 Namespace 中以 Deployment 运行"],
         ["Rollout", "web · 3 个副本 · canary 策略"],
         ["服务", "web → 稳定版，web-canary → 金丝雀版"],
         ["金丝雀入口", `${CANARY_ING} · 权重 0`],
@@ -74,29 +74,29 @@ export const canaryRollout: Lesson = {
           note: "这里从 Deployment 原样复制了 Pod 模板。也可以用 workloadRef 引用现有的 Deployment，把模板留在原处。",
         }),
         ev({
-          id: "ro2", at: 200, src: API, dst: ARGO, layer: "control", size: "4.1 KB", title: "控制器收到通知", path: ["api", "node1"],
-          says: "Argo Rollouts 控制器监听 Rollout 对象，收到了 web 的创建通知。",
+          id: "ro2", at: 200, src: API, dst: ARGO, layer: "control", size: "4.1 KB", title: "Controller 收到通知", path: ["api", "node1"],
+          says: "Argo Rollouts Controller 监听 Rollout 对象，收到了 web 的创建通知。",
           info: "WATCH ADDED Rollout web",
-          decoded: [sec("首次调谐", [["已有的 ReplicaSet", "暂无"], ["Pod 模板哈希", OLD.slice(4)], ["结果", "尚无旧版本可比较，直接创建全部副本"]])],
+          decoded: [sec("首次比较期望状态和实际状态", [["已有的 ReplicaSet", "暂无"], ["Pod 模板哈希", OLD.slice(4)], ["结果", "尚无旧版本可比较，直接创建全部副本"]])],
         }),
         ev({
           id: "ro3", at: 260, src: ARGO, dst: API, layer: "api", size: "3.2 KB", title: "创建 ReplicaSet", path: ["node1", "api"],
-          says: "控制器根据模板创建一个归这个 Rollout 管理的 ReplicaSet。",
+          says: "Controller 根据模板创建一个归这个 Rollout 管理的 ReplicaSet。",
           info: "POST /apis/apps/v1/namespaces/default/replicasets",
           res: { "web-rs": { kind: "replicaset", name: "ReplicaSet …d8b4", sub: "3 · v1.5.0", state: "creating" } },
           decoded: [sec("ReplicaSet", [["name", OLD], ["ownerReferences", "Rollout web", true], ["replicas", "3"], ["label", `rollouts-pod-template-hash: ${OLD.slice(4)}`]])],
         }),
         ev({
           id: "ro4", at: 2600, src: RS, dst: API, layer: "api", size: "2.4 KB", title: "创建 3 个 Pod", path: ["kcm", "api"],
-          says: "接下来和普通部署一样，由 ReplicaSet 控制器创建 Pod。",
+          says: "接下来和普通部署一样，由 ReplicaSet Controller 创建 Pod。",
           info: "POST /api/v1/namespaces/default/pods ×3",
           pods: { node1: ["other", "v1"], node2: ["other", "v1", "v1"] },
           res: { "web-rs": { kind: "replicaset", name: "ReplicaSet …d8b4", sub: "3/3 · v1.5.0" } },
-          decoded: [sec("常规启动流程", [["ReplicaSet 控制器", "3 个 Pod"], ["调度器", "node-1 · node-2 · node-2"], ["node-1 上的另一个 Pod", "argo-rollouts 和 ingress-nginx，图中合并展示"], ["各节点的 kubelet", "拉取镜像、启动容器、等待就绪"]])],
+          decoded: [sec("常规启动流程", [["ReplicaSet Controller", "3 个 Pod"], ["Scheduler", "node-1 · node-2 · node-2"], ["node-1 上的另一个 Pod", "argo-rollouts 和 ingress-nginx，图中合并展示"], ["各 Node 的 kubelet", "拉取镜像、启动容器、等待就绪"]])],
         }),
         ev({
           id: "ro5", at: 9000, src: ARGO, dst: API, layer: "api", size: "1.6 KB", title: "指定后端并添加入口", path: ["node1", "api"],
-          says: "控制器把模板哈希写进两个 Service 的选择器，再创建权重为 0 的金丝雀 Ingress。",
+          says: "Controller 把模板哈希写进两个 Service 的选择器，再创建权重为 0 的金丝雀 Ingress。",
           info: `PATCH services/web · services/web-canary  ·  POST ingresses/${CANARY_ING}`,
           res: {
             "web-ro": { kind: "rollout", name: "Rollout web", sub: "1.5.0 · Healthy" },
@@ -113,7 +113,7 @@ export const canaryRollout: Lesson = {
     {
       title: "先启动一个新版 Pod",
       subtitle: "发布第 1 步，将权重设为 20",
-      body: "把镜像更新到 1.6.0 后，Pod 模板发生变化，控制器开始执行 setWeight 20。它为新模板创建第二个 ReplicaSet。3 的 20% 向上取整为 1，所以先创建 1 个新 Pod，稳定版保留 3 个。等新 Pod 就绪，控制器让 web-canary 选中新模板对应的 Pod，把金丝雀 Ingress 的权重设为 20。稳定版服务 web 保持原样，仍然只选中旧 Pod。",
+      body: "把镜像更新到 1.6.0 后，Pod 模板发生变化，Controller 开始执行 setWeight 20。它为新模板创建第二个 ReplicaSet。3 的 20% 向上取整为 1，所以先创建 1 个新 Pod，稳定版保留 3 个。等新 Pod 就绪，Controller 让 web-canary 选中新模板对应的 Pod，把金丝雀 Ingress 的权重设为 20。稳定版服务 web 保持原样，仍然只选中旧 Pod。",
       facts: [
         ["命令", "kubectl argo rollouts set image web web=…:1.6.0"],
         ["稳定版", "ReplicaSet …d8b4 · 保持 3 个 Pod"],
@@ -131,8 +131,8 @@ export const canaryRollout: Lesson = {
           decoded: [sec("PATCH 补丁", [["spec.template.spec.containers[0].image", "…/web:1.5.0 → 1.6.0", true], ["新模板哈希", NEW.slice(4)]])],
         }),
         ev({
-          id: "ro7", at: 60 * S + 200, src: ARGO, dst: API, layer: "api", size: "3.2 KB", title: "创建金丝雀副本集", path: ["node1", "api"],
-          says: "控制器为新模板创建 ReplicaSet，按 20% 的比例计算副本数。",
+          id: "ro7", at: 60 * S + 200, src: ARGO, dst: API, layer: "api", size: "3.2 KB", title: "创建金丝雀 ReplicaSet", path: ["node1", "api"],
+          says: "Controller 为新模板创建 ReplicaSet，按 20% 的比例计算副本数。",
           info: "POST /apis/apps/v1/namespaces/default/replicasets",
           res: { "web-rs2": { kind: "replicaset", name: "ReplicaSet …c9f6", sub: "1 · v1.6.0", state: "creating" } },
           decoded: [
@@ -142,7 +142,7 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro8", at: 61 * S, src: RS, dst: API, layer: "api", size: "2.4 KB", title: "创建金丝雀 Pod", path: ["kcm", "api"],
-          says: "ReplicaSet 控制器创建金丝雀 Pod，调度器把它分配到 node-1。",
+          says: "ReplicaSet Controller 创建金丝雀 Pod，Scheduler 把它分配到 node-1。",
           info: "POST /api/v1/namespaces/default/pods",
           pods: { node1: ["other", "v1", "starting"] },
           decoded: [sec("Pod", [["name", `${NEW}-h4vzn`], ["image", "…/web:1.6.0"], ["node", "node-1"]])],
@@ -164,11 +164,11 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro11", at: 72 * S + 400, src: ARGO, dst: API, layer: "api", size: "0.5 KB", title: "权重设为 20", path: ["node1", "api"],
-          says: "控制器把金丝雀 Ingress 的权重设为 20。",
+          says: "Controller 把金丝雀 Ingress 的权重设为 20。",
           info: `PATCH ingresses/${CANARY_ING}`,
           res: { "shop-ing-canary": { kind: "ingress", name: `Ingress ${CANARY_ING}`, sub: "金丝雀权重 20" } },
           decoded: [sec("注解", [["nginx.ingress.kubernetes.io/canary-weight", "\"0\" → \"20\"", true], ["读取方", "ingress-nginx 通过 watch 监听 Ingress"]])],
-          note: "控制器会等金丝雀 Pod 就绪后再调高权重。如果先放流量，约 20% 的请求就会被转给还不能响应的 Pod。",
+          note: "Controller 会等金丝雀 Pod 就绪后再调高权重。如果先放流量，约 20% 的请求就会被转给还不能响应的 Pod。",
         }),
       ],
     },
@@ -199,7 +199,7 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro14", at: 120 * S + 9, src: NGINX, dst: `${NEW}-h4vzn`, layer: "net", size: "0.5 KB", title: "转发给金丝雀版", path: ["node1", "node1"],
-          says: "ingress-nginx 把请求直接转给本节点上的金丝雀 Pod。",
+          says: "ingress-nginx 把请求直接转给本机上的金丝雀 Pod。",
           info: "GET / → 10.244.1.14:8080 · 200 OK · v1.6.0",
           decoded: [sec("响应", [["status", "200"], ["响应版本", "1.6.0", true]])],
         }),
@@ -218,7 +218,7 @@ export const canaryRollout: Lesson = {
     {
       title: "检查请求成功率",
       subtitle: "发布第 2 步，自动分析金丝雀版的表现",
-      body: "控制器根据 AnalysisTemplate 创建一次分析任务 AnalysisRun。它每分钟查询一次 Prometheus，统计金丝雀版的请求成功率。连续 3 次达到 99% 才算通过，一次低于门槛就中止。这次结果都接近 99.8%，分析通过，控制器进入第 3 步，把金丝雀 ReplicaSet 扩到 2 个 Pod，再把入口权重调到 50。",
+      body: "Controller 根据 AnalysisTemplate 创建一次分析任务 AnalysisRun。它每分钟查询一次 Prometheus，统计金丝雀版的请求成功率。连续 3 次达到 99% 才算通过，一次低于门槛就中止。这次结果都接近 99.8%，分析通过，Controller 进入第 3 步，把金丝雀 ReplicaSet 扩到 2 个 Pod，再把入口权重调到 50。",
       facts: [
         ["分析任务", "来自 success-rate 模板"],
         ["查询频率", "每分钟查一次 Prometheus，共 3 次"],
@@ -230,7 +230,7 @@ export const canaryRollout: Lesson = {
       events: [
         ev({
           id: "ro16", at: 130 * S, src: ARGO, dst: API, layer: "api", size: "1.9 KB", title: "创建分析任务", path: ["node1", "api"],
-          says: "控制器执行第 2 步，根据模板创建 AnalysisRun。",
+          says: "Controller 执行第 2 步，根据模板创建 AnalysisRun。",
           info: "POST /apis/argoproj.io/v1alpha1/namespaces/default/analysisruns",
           res: {
             "web-ar": { kind: "analysisrun", name: "AnalysisRun web-…-2", sub: "Running · 0/3", state: "creating" },
@@ -242,7 +242,7 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro17", at: 131 * S, src: ARGO, dst: PROM, layer: "net", size: "0.6 KB", title: "查询 Prometheus", path: ["node1", "node1"],
-          says: "控制器向 Prometheus 查询，金丝雀版的请求成功率为 99.8%。",
+          says: "Controller 向 Prometheus 查询，金丝雀版的请求成功率为 99.8%。",
           info: "GET /api/v1/query?query=sum(rate(…web-canary…)) → 0.998",
           decoded: [sec("第 1 次测量", [["value", "0.998", true], ["≥ 0.99", "Successful"], ["统计范围", "金丝雀版最近 2 分钟收到的请求"]])],
           note: "流量太少时，抽取其中的 20% 可能只有几个请求，结论就不可靠。可以设置最小样本量，或延长观察时间。",
@@ -256,7 +256,7 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro19", at: 252 * S, src: ARGO, dst: API, layer: "api", size: "0.9 KB", title: "第 3 步，分流 50%", path: ["node1", "api"],
-          says: "控制器把金丝雀版扩到 2 个 Pod，等两者都就绪后把权重提高到 50。",
+          says: "Controller 把金丝雀版扩到 2 个 Pod，等两者都就绪后把权重提高到 50。",
           info: `PATCH replicasets/${NEW} · replicas 2  ·  PATCH ingresses/${CANARY_ING} · canary-weight "50"`,
           pods: { node2: ["other", "v1", "v1", "v2"] },
           res: {
@@ -271,7 +271,7 @@ export const canaryRollout: Lesson = {
     {
       title: "新版成为稳定版",
       subtitle: "将全部流量切到 1.6.0",
-      body: "暂停两分钟后，发布步骤执行完毕，接下来要让新版承接全部流量。控制器把新 ReplicaSet 扩到 3 个 Pod。等它们就绪后，让稳定版服务 web 选中新模板，并把金丝雀权重重置为 0。所有流量又都经由 web 到达 1.6.0。旧 ReplicaSet 多保留 30 秒，给 ingress-nginx 留出更新转发配置的时间，然后缩容到 0。Rollout 进入 Healthy 状态，1.6.0 成为稳定版。",
+      body: "暂停两分钟后，发布步骤执行完毕，接下来要让新版承接全部流量。Controller 把新 ReplicaSet 扩到 3 个 Pod。等它们就绪后，让稳定版服务 web 选中新模板，并把金丝雀权重重置为 0。所有流量又都经由 web 到达 1.6.0。旧 ReplicaSet 多保留 30 秒，给 ingress-nginx 留出更新转发配置的时间，然后缩容到 0。Rollout 进入 Healthy 状态，1.6.0 成为稳定版。",
       facts: [
         ["稳定版服务", `web → …${NEW.slice(-4)}`],
         ["金丝雀权重", "重置为 0"],
@@ -306,11 +306,11 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro22", at: 414 * S, src: ARGO, dst: API, layer: "api", size: "0.4 KB", title: "移除旧 Pod", path: ["node1", "api"],
-          says: "30 秒后，控制器把旧 ReplicaSet 的副本数降到 0。",
+          says: "30 秒后，Controller 把旧 ReplicaSet 的副本数降到 0。",
           info: `PATCH replicasets/${OLD} · replicas 0`,
           pods: { node1: ["other", "terminating", "v2", "v2"], node2: ["other", "terminating", "terminating", "v2"] },
           res: { "web-rs": { kind: "replicaset", name: "ReplicaSet …d8b4", sub: "0 · v1.5.0" } },
-          decoded: [sec("缩容", [["scaleDownDelaySeconds", "30 · 配置流量路由时的默认值", true], ["等待原因", "ingress-nginx 短时间内可能仍向这些 Pod 转发请求"], ["保留的副本集", "缩到 0 个副本，保留以备回滚"]])],
+          decoded: [sec("缩容", [["scaleDownDelaySeconds", "30 · 配置流量路由时的默认值", true], ["等待原因", "ingress-nginx 短时间内可能仍向这些 Pod 转发请求"], ["保留的 ReplicaSet", "缩到 0 个副本，保留以备回滚"]])],
         }),
         ev({
           id: "ro23", at: 444 * S, src: "kubelet · node-2", dst: API, layer: "node", size: "0.3 KB", title: "全面启用 1.6.0", path: ["node2", "api"],
@@ -324,7 +324,7 @@ export const canaryRollout: Lesson = {
     {
       title: "遇到问题自动切回",
       subtitle: "下一次发布没有通过分析",
-      body: "发布 1.7.0 也从 1 个 Pod、20% 的流量开始。它能通过就绪探测，但大约每 11 个请求就有 1 个失败。首次测得成功率只有 91%。允许失败次数为 0，因此 AnalysisRun 立即失败，控制器中止发布。它先把金丝雀权重降为 0，再移除新 Pod，将 Rollout 标记为 Degraded。稳定版 1.6.0 始终在服务。只有约一分钟内的 20% 请求流向了有问题的版本。",
+      body: "发布 1.7.0 也从 1 个 Pod、20% 的流量开始。它能通过就绪探测，但大约每 11 个请求就有 1 个失败。首次测得成功率只有 91%。允许失败次数为 0，因此 AnalysisRun 立即失败，Controller 中止发布。它先把金丝雀权重降为 0，再移除新 Pod，将 Rollout 标记为 Degraded。稳定版 1.6.0 始终在服务。只有约一分钟内的 20% 请求流向了有问题的版本。",
       facts: [
         ["测量结果", "0.91，低于 0.99"],
         ["分析任务", "Failed · 失败 1 次，超过 failureLimit 0"],
@@ -362,7 +362,7 @@ export const canaryRollout: Lesson = {
         }),
         ev({
           id: "ro27", at: 30 * MIN + 81 * S, src: ARGO, dst: API, layer: "drop", size: "1.1 KB", title: "中止发布", path: ["node1", "api"],
-          says: "控制器先把金丝雀权重调到 0，再移除金丝雀 Pod。",
+          says: "Controller 先把金丝雀权重调到 0，再移除金丝雀 Pod。",
           info: `PATCH ingresses/${CANARY_ING} · canary-weight "0"  ·  PATCH replicasets/${BAD} · replicas 0`,
           pods: { node1: ["other", "v2", "v2", "terminating"] },
           res: {
@@ -399,7 +399,7 @@ export const canaryRollout: Lesson = {
   ],
   summary: {
     title: "先用少量流量验证新版",
-    body: "Rollout 同时管理两个 ReplicaSet，按你写的步骤调低或调高权重、检查指标并等待。实际分配流量的是 ingress-nginx，它读取额外那条 Ingress 上的权重。控制器根据 Prometheus 返回的指标自动决定是否继续，无需人工盯着仪表盘。如果第一次分析就失败，新版只接触到最初分给它的那部分请求，稳定版始终在提供服务。",
+    body: "Rollout 同时管理两个 ReplicaSet，按你写的步骤调低或调高权重、检查指标并等待。实际分配流量的是 ingress-nginx，它读取额外那条 Ingress 上的权重。Controller 根据 Prometheus 返回的指标自动决定是否继续，无需人工盯着仪表盘。如果第一次分析就失败，新版只接触到最初分给它的那部分请求，稳定版始终在提供服务。",
     facts: [
       ["两个服务", "按模板哈希分别选中稳定版和金丝雀版"],
       ["流量权重", "由 ingress-nginx 读取金丝雀 Ingress"],

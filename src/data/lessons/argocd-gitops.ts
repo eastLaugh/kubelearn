@@ -58,9 +58,9 @@ export const argocdGitops: Lesson = {
     [K1]: "node-1", [K2]: "node-2",
   },
   overview: {
-    body: "前几课改动集群都从敲一条 kubectl 命令开始。光看集群，很难知道之前执行过哪些命令。使用 Argo CD 后，应用应该部署成什么样由 Git 仓库里的文件决定。集群里的控制器读取仓库内容，在内存中缓存集群现状，发现差异就按策略同步。本课从尚未部署 web 的集群开始，先看它如何自动创建 Deployment，再看提交新版本、手动扩容、删除文件和发布失败时会发生什么。",
+    body: "前几课改动集群都从敲一条 kubectl 命令开始。光看集群，很难知道之前执行过哪些命令。使用 Argo CD 后，应用应该部署成什么样由 Git 仓库里的文件决定。集群里的 Controller 读取仓库内容，在内存中缓存集群现状，发现差异就按策略同步。本课从尚未部署 web 的集群开始，先看它如何自动创建 Deployment，再看提交新版本、手动扩容、删除文件和发布失败时会发生什么。",
     facts: [
-      ["Argo CD", "v3.6 · 位于 node-1 的 argocd 命名空间"],
+      ["Argo CD", "v3.6 · 位于 node-1 的 argocd Namespace"],
       ["仓库", "github.com/kubelearn/demo-config · apps/web"],
       ["策略", "自动同步 · prune · selfHeal"],
       ["比较时机", "收到变更通知时，以及每隔 2 到 3 分钟"],
@@ -70,11 +70,11 @@ export const argocdGitops: Lesson = {
     {
       title: "创建 Application",
       subtitle: "一个对象连起 Git 仓库和目标集群",
-      body: "Application 是安装 Argo CD 时引入的一种自定义资源。本例要求从 demo-config 仓库的 main 分支读取 apps/web 目录，把应用部署到当前集群的 default 命名空间，并持续保持一致。这里开启了自动同步和两个选项。prune 会删除 Git 中已移除的资源，selfHeal 会撤销直接在集群中做的手动修改。Kubernetes 像保存其他对象一样保存 Application，由 Argo CD 控制器监听它的变化。",
+      body: "Application 是安装 Argo CD 时引入的一种自定义资源。本例要求从 demo-config 仓库的 main 分支读取 apps/web 目录，把应用部署到当前集群的 default Namespace，并持续保持一致。这里开启了自动同步和两个选项。prune 会删除 Git 中已移除的资源，selfHeal 会撤销直接在集群中做的手动修改。Kubernetes 像保存其他对象一样保存 Application，由 Argo CD Controller 监听它的变化。",
       facts: [
         ["资源类型", "Application · argoproj.io/v1alpha1"],
         ["来源", "github.com/kubelearn/demo-config · apps/web · main"],
-        ["目标", "当前集群的 default 命名空间"],
+        ["目标", "当前集群的 default Namespace"],
         ["策略", "自动同步 · prune · selfHeal"],
       ],
       view: "cluster",
@@ -89,28 +89,28 @@ export const argocdGitops: Lesson = {
             sec("期望配置（spec）", [["source.repoURL", REPO_URL, true], ["source.targetRevision · path", "main · apps/web"], ["destination.server", "https://kubernetes.default.svc"], ["destination.namespace", "default"]]),
             sec("同步策略", [["automated", "{}", true], ["prune", "true · 删除 Git 中已移除的资源"], ["selfHeal", "true · 撤销集群内的手动修改"]]),
           ],
-          note: "https://kubernetes.default.svc 指向本集群 API 服务器的 Service。要部署到其他集群，需要指定那个集群的地址，并把访问凭证保存在 argocd 命名空间的 Secret 中。",
+          note: "https://kubernetes.default.svc 指向本集群 API Server 的 Service。要部署到其他集群，需要指定那个集群的地址，并把访问凭证保存在 argocd Namespace 的 Secret 中。",
         }),
         ev({
           id: "ag2", at: 40, src: API, dst: "etcd", layer: "state", size: "1.1 KB", title: "保存对象", path: ["api", "etcd"],
-          says: "API 服务器像处理其他对象一样保存 Application。此时控制器还没读到它。",
+          says: "API Server 像处理其他对象一样保存 Application。此时 Controller 还没读到它。",
           info: "Txn put /registry/argoproj.io/applications/argocd/web",
-          decoded: [sec("已保存的对象", [["apiVersion · kind", "argoproj.io/v1alpha1 · Application"], ["namespace", "argocd · Argo CD 自身使用的命名空间"], ["status", "为空"]])],
+          decoded: [sec("已保存的对象", [["apiVersion · kind", "argoproj.io/v1alpha1 · Application"], ["namespace", "argocd · Argo CD 自身使用的 Namespace"], ["status", "为空"]])],
         }),
         ev({
           id: "ag3", at: 300, src: API, dst: CTRL, layer: "control", size: "1.2 KB", title: "Argo CD 收到通知", path: ["api", "node1"],
-          says: "node-1 上的 Argo CD 控制器一直在监听 Application，现在收到了新增事件。",
+          says: "node-1 上的 Argo CD Controller 一直在监听 Application，现在收到了新增事件。",
           info: "WATCH ADDED applications.argoproj.io/web",
           res: { "web-app": app("暂无状态") },
-          decoded: [sec("应用控制器", [["运行方式", "在 argocd 命名空间中以 StatefulSet 运行，含 1 个 Pod"], ["监听对象", "通过 API 服务器的 watch 监听 Application"], ["权限", "这里的 ServiceAccount 对本集群的所有资源都有全部操作权限（* 对 *）"], ["下一步", "调谐 web，读取 Git 和集群现状并比较"]])],
-          note: "本课主要涉及 3 个 Pod。安装时还会部署另外 4 个，分别负责缓存的 Redis、处理单点登录的 argocd-dex-server、发送告警的通知控制器，以及根据模板生成 Application 的 ApplicationSet 控制器。点击 node-1 可以查看内部结构。",
+          decoded: [sec("Application Controller", [["运行方式", "在 argocd Namespace 中以 StatefulSet 运行，含 1 个 Pod"], ["监听对象", "通过 API Server 的 watch 监听 Application"], ["权限", "这里的 ServiceAccount 对本集群的所有资源都有全部操作权限（* 对 *）"], ["下一步", "比较 Git 中的 web 配置和集群里的实际状态"]])],
+          note: "本课主要涉及 3 个 Pod。安装时还会部署另外 4 个，分别负责缓存的 Redis、处理单点登录的 argocd-dex-server、发送告警的通知 Controller，以及根据模板生成 Application 的 ApplicationSet Controller。点击 node-1 可以查看内部结构。",
         }),
       ],
     },
     {
       title: "读取期望状态",
       subtitle: "Git 中声明了什么",
-      body: "每轮检查时，控制器都会对每个 Application 比较集群现状和 Git 配置。先看 Git 这一边。控制器请仓库服务 repo-server 从 main 分支的 apps/web 目录生成资源清单。repo-server 向 GitHub 查询 main 当前指向哪次提交，拉取并检出该提交，再运行这个目录需要的工具。本例用 Kustomize 生成普通 YAML，最后返回 3 份来自同一次提交的清单。",
+      body: "每轮检查时，Controller 都会对每个 Application 比较集群现状和 Git 配置。先看 Git 这一边。Controller 请仓库服务 repo-server 从 main 分支的 apps/web 目录生成资源清单。repo-server 向 GitHub 查询 main 当前指向哪次提交，拉取并检出该提交，再运行这个目录需要的工具。本例用 Kustomize 生成普通 YAML，最后返回 3 份来自同一次提交的清单。",
       facts: [
         ["请求", "GenerateManifest · main · apps/web"],
         ["Git 操作", "先 ls-remote，再 fetch，最后检出 9f3c2e1"],
@@ -122,7 +122,7 @@ export const argocdGitops: Lesson = {
       events: [
         ev({
           id: "ag4", at: 400, src: CTRL, dst: REPO, layer: "control", size: "0.5 KB", title: "请求生成清单", path: ["ac.ctrl", "ac.repo"],
-          says: "控制器调用 GenerateManifest，请 repo-server 把 main 上的 apps/web 转成 Kubernetes 清单。",
+          says: "Controller 调用 GenerateManifest，请 repo-server 把 main 上的 apps/web 转成 Kubernetes 清单。",
           info: GENERATE,
           decoded: [sec("请求", [["repo", `${REPO_URL} · 使用仓库凭证`], ["revision", "main"], ["applicationSource.path", "apps/web"], ["appName · namespace", "web · default"]])],
         }),
@@ -131,7 +131,7 @@ export const argocdGitops: Lesson = {
           says: "repo-server 先用 git ls-remote 查询 GitHub 上的 main 指向哪次提交。",
           info: "git ls-remote origin  →  refs/heads/main " + C1,
           decoded: [sec("Git 引用", [["refs/heads/main", `${C1}3fa7…`, true], ["确认提交的原因", "main 的指向可能变化，提交 ID 对应的内容固定"], ["何时再次查询", "每次请求刷新时"]])],
-          note: "本例中，只有 repo-server 这个 Argo CD 组件直接访问 Git。它在本地保留各个 Application 用到的仓库副本。访问私有仓库需要凭证，凭证保存在 argocd 命名空间的 Secret 中。",
+          note: "本例中，只有 repo-server 这个 Argo CD 组件直接访问 Git。它在本地保留各个 Application 用到的仓库副本。访问私有仓库需要凭证，凭证保存在 argocd Namespace 的 Secret 中。",
         }),
         ev({
           id: "ag6", at: 700, src: REPO, dst: GITHUB, layer: "net", size: "0.9 KB", title: "拉取提交", path: ["ac.repo", "ac.git"],
@@ -141,7 +141,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag7", at: 1400, src: REPO, dst: CTRL, layer: "control", size: "3.1 KB", title: "生成 3 份清单", path: ["ac.repo", "ac.ctrl"],
-          says: "repo-server 检出对应提交，运行 Kustomize，将 3 份清单返回给控制器。",
+          says: "repo-server 检出对应提交，运行 Kustomize，将 3 份清单返回给 Controller。",
           info: `git checkout --force ${C1}…  →  kustomize build apps/web`,
           decoded: [
             sec("响应", [["revision", `${C1}3fa7…`, true], ["manifests", "3 个对象，格式为 JSON"], ["commands", "kustomize build apps/web"]]),
@@ -154,9 +154,9 @@ export const argocdGitops: Lesson = {
     {
       title: "发现集群尚未同步",
       subtitle: "集群中实际有什么",
-      body: "再看集群这一边。控制器启动时通过 list 分别列出各类资源，再用 watch 持续接收变化，在内存中维护集群状态的副本。做比较时直接查缓存，无需逐个向 API 服务器查询。这次没找到带 web 跟踪注解的 ConfigMap、Service 和 Deployment。期望的 3 个对象都缺失，所以同步状态为 OutOfSync。健康状况另算，用来判断已部署的资源是否正常。现在资源都不存在，所以是 Missing。控制器把两个结果写进 Application 的 status，网页和 argocd app get 命令从这里读取。",
+      body: "再看集群这一边。Controller 启动时通过 list 分别列出各类资源，再用 watch 持续接收变化，在内存中维护集群状态的副本。做比较时直接查缓存，无需逐个向 API Server 查询。这次没找到带 web 跟踪注解的 ConfigMap、Service 和 Deployment。期望的 3 个对象都缺失，所以同步状态为 OutOfSync。健康状况另算，用来判断已部署的资源是否正常。现在资源都不存在，所以是 Missing。Controller 把两个结果写进 Application 的 status，网页和 argocd app get 命令从这里读取。",
       facts: [
-        ["实际状态", "由 list 和 watch 持续更新的控制器本地缓存"],
+        ["实际状态", "由 list 和 watch 持续更新的 Controller 本地缓存"],
         ["查询结果", "没有匹配对象，web 从未部署过"],
         ["同步状态", "OutOfSync · 3 个资源都缺失"],
         ["健康状况", "Missing"],
@@ -166,7 +166,7 @@ export const argocdGitops: Lesson = {
       events: [
         ev({
           id: "ag8", at: 1600, src: CTRL, dst: API, layer: "control", size: " - ", title: "维护集群缓存", path: ["ac.ctrl", "ac.api"],
-          says: "控制器启动后列出各类对象，并持续监听每一类对象的变化。",
+          says: "Controller 启动后列出各类对象，并持续监听每一类对象的变化。",
           info: "对集群中的各类对象先执行 LIST，再执行 WATCH",
           decoded: [sec("启动时建立的监听", [["GET /apis/apps/v1/deployments", "一次列出所有 Deployment"], ["接下来", "GET …/deployments?watch=true · 持续接收后续变化"], ["同样处理", "ConfigMap、Service、Pod 等其他资源"], ["此后", "查询缓存即可了解集群现状"]])],
         }),
@@ -182,7 +182,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag10", at: 1750, src: CTRL, dst: API, layer: "api", size: "0.9 KB", title: "写回状态", path: ["ac.ctrl", "ac.api"],
-          says: "控制器将两项结果写回 Application，供网页和命令行工具读取。",
+          says: "Controller 将两项结果写回 Application，供网页和命令行工具读取。",
           info: `PATCH ${APP}  {"status": …}`,
           res: { "web-app": app("OutOfSync · Missing") },
           decoded: [sec("状态", [["sync.status", "OutOfSync", true], ["sync.revision", `${C1}3fa7…`], ["health.status", "Missing"], ["读取方", "网页、argocd app get、kubectl get application web -o yaml"]])],
@@ -192,26 +192,26 @@ export const argocdGitops: Lesson = {
     {
       title: "第一次同步",
       subtitle: "按固定顺序应用资源清单",
-      body: "自动同步已开启，无需手动点「同步」。发现差异的这一轮，控制器就为提交 9f3c2e1 发起同步。先对所有清单执行试运行（dry run），只要有一份失败就不再继续。通过后，控制器使用与 kubectl apply 相同的逻辑，创建缺失对象、合并已有对象的变更，并加上跟踪注解。按资源类型排序，先提交 ConfigMap，再提交 Service，最后提交 Deployment，这样应用启动时依赖已经就绪。清单提交后，Kubernetes 控制器就会像《部署应用》里那样创建 ReplicaSet 和 Pod。",
+      body: "自动同步已开启，无需手动点「同步」。发现差异的这一轮，Controller 就为提交 9f3c2e1 发起同步。先对所有清单执行试运行（dry run），只要有一份失败就不再继续。通过后，Controller 使用与 kubectl apply 相同的逻辑，创建缺失对象、合并已有对象的变更，并加上跟踪注解。按资源类型排序，先提交 ConfigMap，再提交 Service，最后提交 Deployment，这样应用启动时依赖已经就绪。清单提交后，Kubernetes Controller 就会像《部署应用》里那样创建 ReplicaSet 和 Pod。",
       facts: [
         ["操作", "同步提交 9f3c2e1 的 3 个资源"],
         ["方式", "kubectl apply，先逐个试运行"],
         ["顺序", "ConfigMap → Service → Deployment"],
-        ["谁创建 Pod", "Deployment 控制器创建副本集，再由 ReplicaSet 控制器创建 Pod"],
+        ["谁创建 Pod", "Deployment Controller 创建 ReplicaSet，再由 ReplicaSet Controller 创建 Pod"],
       ],
       view: "argocd",
       focus: ["ac.ctrl", "ac.api"],
       events: [
         ev({
           id: "ag11", at: 1900, src: CTRL, dst: CTRL, layer: "control", size: " - ", title: "开始自动同步", path: ["ac.ctrl", "ac.ctrl"],
-          says: "自动同步策略生效，控制器为提交 9f3c2e1 发起同步。",
+          says: "自动同步策略生效，Controller 为提交 9f3c2e1 发起同步。",
           info: "operation: sync · 3 个资源 · 无钩子",
-          decoded: [sec("同步操作", [["revision", `${C1}3fa7…`], ["initiatedBy", "automated", true], ["retry", "如果 API 服务器拒绝请求，最多重试 5 次"], ["执行阶段", "PreSync 钩子 → Sync → PostSync 钩子 · 本例未声明钩子"]])],
+          decoded: [sec("同步操作", [["revision", `${C1}3fa7…`], ["initiatedBy", "automated", true], ["retry", "如果 API Server 拒绝请求，最多重试 5 次"], ["执行阶段", "PreSync 钩子 → Sync → PostSync 钩子 · 本例未声明钩子"]])],
           note: "清单可以通过 argocd.argoproj.io/hook 注解声明钩子。例如，在同步前迁移数据库，在同步后运行冒烟测试。同一阶段内还可以用数字划分同步批次（sync wave），控制执行顺序。",
         }),
         ev({
           id: "ag12", at: 1950, src: CTRL, dst: API, layer: "api", size: "1.8 KB", title: "试运行并提交前两个资源", path: ["ac.ctrl", "ac.api"],
-          says: "3 份清单全部通过试运行，控制器先提交 ConfigMap 和 Service。",
+          says: "3 份清单全部通过试运行，Controller 先提交 ConfigMap 和 Service。",
           info: "kubectl apply · GET → 404，再 POST …/configmaps → 201 Created · …/services 同理",
           res: { "app-cm": cm("3 个配置项", "creating"), "web-svc": svc("暂无端点", "creating") },
           decoded: [
@@ -226,14 +226,14 @@ export const argocdGitops: Lesson = {
           info: "kubectl apply · GET …/deployments/web → 404，再 POST /apis/apps/v1/namespaces/default/deployments → 201 Created",
           res: { "web-deploy": dep("1.8.2 · 3 个副本", "creating"), "app-cm": cm("3 个配置项"), "web-svc": svc("暂无端点") },
           decoded: [
-            sec("请求体 · Deployment", [["spec.replicas", "3"], ["…containers[web].image", `${IMAGE}:1.8.2`], [`annotations[${TRACK}]`, "web:apps/Deployment:default/web · 供控制器再次识别对象"]]),
+            sec("请求体 · Deployment", [["spec.replicas", "3"], ["…containers[web].image", `${IMAGE}:1.8.2`], [`annotations[${TRACK}]`, "web:apps/Deployment:default/web · 供 Controller 再次识别对象"]]),
             sec("执行顺序", [["规则", "先按阶段，再按批次、资源类型、名称排序"], ["结果", "ConfigMap 在前，接着是 Service，最后是 Deployment"], ["自定义资源", "通常排在最后，除非指定了其他同步批次"]]),
-            sec("创建结果", [["deployment.apps/web", "created", true], ["Pod", "由 ReplicaSet 控制器创建，调度器分配节点，kubelet 启动容器"]]),
+            sec("创建结果", [["deployment.apps/web", "created", true], ["Pod", "由 ReplicaSet Controller 创建，Scheduler 分配 Node，kubelet 启动容器"]]),
           ],
         }),
         ev({
           id: "ag14", at: 2100, src: CTRL, dst: API, layer: "api", size: "1.0 KB", title: "同步成功", path: ["ac.ctrl", "ac.api"],
-          says: "3 个对象都已提交，控制器将同步结果记入 Application。",
+          says: "3 个对象都已提交，Controller 将同步结果记入 Application。",
           info: `PATCH ${APP}  status.operationState`,
           res: { "web-deploy": dep("1.8.2 · 3 个副本") },
           decoded: [sec("操作状态", [["phase", "Succeeded", true], ["message", "successfully synced (all tasks run)"], ["syncResult.revision", `${C1}3fa7…`], ["resources[].status", "Synced · Synced · Synced"], ["耗时", "200 ms"]])],
@@ -243,40 +243,40 @@ export const argocdGitops: Lesson = {
     {
       title: "Kubernetes 开始部署",
       subtitle: "Argo CD 继续观察发布进度",
-      body: "回到集群视图。Deployment 控制器创建 ReplicaSet，ReplicaSet 控制器创建 3 个 Pod。调度器为 Pod 分配节点，各节点的 kubelet 开始拉取镜像。此时 Argo CD 再次比较，发现 Deployment 已符合 Git 中的清单，所以同步状态是 Synced。但还没有可用的 Pod，健康状况是 Progressing。几秒后，容器启动，Pod 就绪，Service 有了可用端点。Argo CD 看到 Deployment 的 3 个副本都已可用，才把健康状况改为 Healthy。",
+      body: "回到集群视图。Deployment Controller 创建 ReplicaSet，ReplicaSet Controller 创建 3 个 Pod。Scheduler 为 Pod 分配 Node，各 Node 的 kubelet 开始拉取镜像。此时 Argo CD 再次比较，发现 Deployment 已符合 Git 中的清单，所以同步状态是 Synced。但还没有可用的 Pod，健康状况是 Progressing。几秒后，容器启动，Pod 就绪，Service 有了可用端点。Argo CD 看到 Deployment 的 3 个副本都已可用，才把健康状况改为 Healthy。",
       facts: [
         ["ReplicaSet", "…d8b4 · 3 个运行 web:1.8.2 的 Pod"],
         ["同步状态", "Synced · 对象与 Git 一致"],
         ["健康状况", "3 个 Pod 全部可用前为 Progressing"],
-        ["负责组件", "Deployment 和 ReplicaSet 控制器、调度器、kubelet"],
+        ["负责组件", "Deployment 和 ReplicaSet Controller、Scheduler、kubelet"],
       ],
       view: "cluster",
       focus: ["kcm", "sched", "node1", "node2", "web-app", "web-deploy", "web-rs", "web-svc"],
       events: [
         ev({
           id: "ag15", at: 2150, src: "deployment ctrl", dst: API, layer: "control", size: "1.4 KB", title: "创建 ReplicaSet", path: ["web-deploy", "web-rs"],
-          says: "Deployment 控制器为 Argo CD 提交的 Pod 模板创建 ReplicaSet。",
+          says: "Deployment Controller 为 Argo CD 提交的 Pod 模板创建 ReplicaSet。",
           info: `POST …/replicasets  ${RS1} · replicas 3`,
           res: { "web-rs": rs("期望 3 个 · v1.8.2", "creating") },
           decoded: [sec("请求体 · ReplicaSet", [["metadata.name", RS1], ["spec.replicas", "3"], ["ownerReferences[0]", "Deployment web"]])],
         }),
         ev({
           id: "ag16", at: 2200, src: "replicaset ctrl", dst: API, layer: "api", size: "2.3 KB", title: "创建 3 个 Pod", path: ["web-rs", "web-rs"],
-          says: "ReplicaSet 控制器创建 3 个 Pod，暂时都还没有分配到节点。",
+          says: "ReplicaSet Controller 创建 3 个 Pod，暂时都还没有分配到 Node。",
           info: "POST …/pods ×3  kq9tw · x2kqp · p8m4z",
           res: { "web-rs": rs("3 个 Pod · v1.8.2") },
           decoded: [sec("Pod 列表", [[`${RS1}-kq9tw`, "Pending"], [`${RS1}-x2kqp`, "Pending"], [`${RS1}-p8m4z`, "Pending"], ["image", `${IMAGE}:1.8.2`]])],
         }),
         ev({
           id: "ag17", at: 2300, src: "kube-scheduler", dst: API, layer: "api", size: "0.3 KB", title: "绑定 3 个 Pod", path: ["sched", "api"],
-          says: "调度器把 1 个 Pod 放在 node-1，把另外 2 个放在 node-2。",
+          says: "Scheduler 把 1 个 Pod 放在 node-1，把另外 2 个放在 node-2。",
           info: "POST …/pods/{…}/binding → node-1, node-2, node-2",
           pods: { node1: ["other", "other", "starting"], node2: ["other", "starting", "starting"] },
           decoded: [sec("绑定结果", [["kq9tw", "node-1"], ["x2kqp", "node-2"], ["p8m4z", "node-2"], ["后续过程", "与《部署应用》相同"]])],
         }),
         ev({
           id: "ag18", at: 2500, src: API, dst: CTRL, layer: "control", size: "1.3 KB", title: "Argo CD 发现部署开始", path: ["api", "node1"],
-          says: "控制器通过 watch 收到新建的 Deployment，再次比较实际状态和期望状态。",
+          says: "Controller 通过 watch 收到新建的 Deployment，再次比较实际状态和期望状态。",
           info: "WATCH MODIFIED Deployment default/web",
           res: { "web-app": app("Synced · Progressing") },
           decoded: [
@@ -294,7 +294,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag20", at: 7200, src: CTRL, dst: API, layer: "api", size: "0.9 KB", title: "应用健康", path: ["node1", "api"],
-          says: "控制器再次检查，发现已有 3 个可用的 Pod，于是写入 Healthy。",
+          says: "Controller 再次检查，发现已有 3 个可用的 Pod，于是写入 Healthy。",
           info: `PATCH ${APP}  {"status": {"health": {"status": "Healthy"}}}`,
           res: { "web-app": app("Synced · Healthy") },
           decoded: [sec("状态", [["health.status", "Healthy", true], ["Application 事件", "Updated health status: Progressing -> Healthy"], ["支持检查的类型", "Deployment, Service, Ingress, Job, StatefulSet, DaemonSet…"]])],
@@ -305,7 +305,7 @@ export const argocdGitops: Lesson = {
     {
       title: "提交新版本",
       subtitle: "GitHub 发出通知，Argo CD 拉取变更",
-      body: "这就是 GitOps 的日常用法。十分钟后，同事把镜像标签改成 1.9.0 并合并代码。整个过程没人用 kubectl 操作集群。GitHub 通过预先配置的 Webhook，将 push 事件发到 Argo CD 的 API 服务器。后者把使用该仓库的 Application 标记为待刷新。控制器让 repo-server 再查一次，发现 main 已指向 3f8a7c2。新生成的 Deployment 只有一个字段与集群里的对象不同，自动同步随即应用这项变更。",
+      body: "这就是 GitOps 的日常用法。十分钟后，同事把镜像标签改成 1.9.0 并合并代码。整个过程没人用 kubectl 操作集群。GitHub 通过预先配置的 Webhook，将 push 事件发到 Argo CD 的 API Server。后者把使用该仓库的 Application 标记为待刷新。Controller 让 repo-server 再查一次，发现 main 已指向 3f8a7c2。新生成的 Deployment 只有一个字段与集群里的对象不同，自动同步随即应用这项变更。",
       facts: [
         ["Webhook", "POST /api/webhook · X-GitHub-Event: push"],
         ["新提交", "3f8a7c2 · 镜像 web:1.9.0"],
@@ -330,11 +330,11 @@ export const argocdGitops: Lesson = {
           says: "argocd-server 查找引用该仓库的 Application，把 web 标记为待刷新。",
           info: `PATCH ${APP}  metadata.annotations: argocd.argoproj.io/refresh=normal, …refresh-timestamp=…`,
           res: { "web-app": app("Synced · Healthy · 待刷新") },
-          decoded: [sec("匹配方式", [["匹配依据", "将 spec.source.repoURL 与 repository.html_url 匹配，再将分支与 targetRevision 匹配"], ["找到的对象", "Application web"], ["同样处理", "其他引用这个仓库的 Application"], ["接下来", "刷新完成后，控制器移除两条注解"]])],
+          decoded: [sec("匹配方式", [["匹配依据", "将 spec.source.repoURL 与 repository.html_url 匹配，再将分支与 targetRevision 匹配"], ["找到的对象", "Application web"], ["同样处理", "其他引用这个仓库的 Application"], ["接下来", "刷新完成后，Controller 移除两条注解"]])],
         }),
         ev({
           id: "ag23", at: 600080, src: API, dst: CTRL, layer: "control", size: "1.3 KB", title: "监听到刷新标记", path: ["ac.api", "ac.ctrl"],
-          says: "控制器通过 watch 得知 web 需要立即检查，于是重新查询 main 的指向。",
+          says: "Controller 通过 watch 得知 web 需要立即检查，于是重新查询 main 的指向。",
           info: "WATCH MODIFIED applications.argoproj.io/web",
           decoded: [
             sec("使用推送通知的原因", [
@@ -346,7 +346,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag24", at: 600120, src: CTRL, dst: REPO, layer: "control", size: "0.5 KB", title: "再次请求生成清单", path: ["ac.ctrl", "ac.repo"],
-          says: "和上次一样，控制器请求生成 main 分支 apps/web 目录下的清单。",
+          says: "和上次一样，Controller 请求生成 main 分支 apps/web 目录下的清单。",
           info: GENERATE,
           decoded: [sec("请求", [["repo", REPO_URL], ["revision", "main"], ["applicationSource.path", "apps/web"]])],
         }),
@@ -383,7 +383,7 @@ export const argocdGitops: Lesson = {
     {
       title: "再次滚动更新",
       subtitle: "和用 kubectl 修改镜像时一样",
-      body: "回到集群视图，接下来的过程和执行 kubectl set image 时相同。新的 Pod 模板对应新的 ReplicaSet。Deployment 控制器按 maxSurge 为 1、maxUnavailable 为 0 的策略逐个替换 Pod。Argo CD 继续观察。API 服务器上的对象已经与 Git 一致，同步状态是 Synced。健康状况随发布进展而变，先是 Progressing，等 3 个新版 Pod 都可用后再变为 Healthy。",
+      body: "回到集群视图，接下来的过程和执行 kubectl set image 时相同。新的 Pod 模板对应新的 ReplicaSet。Deployment Controller 按 maxSurge 为 1、maxUnavailable 为 0 的策略逐个替换 Pod。Argo CD 继续观察。API Server 上的对象已经与 Git 一致，同步状态是 Synced。健康状况随发布进展而变，先是 Progressing，等 3 个新版 Pod 都可用后再变为 Healthy。",
       facts: [
         ["新 ReplicaSet", "…c9f6 · web:1.9.0"],
         ["更新轮数", "共 3 轮，每轮约 11 秒，与《滚动更新》相同"],
@@ -395,7 +395,7 @@ export const argocdGitops: Lesson = {
       events: [
         ev({
           id: "ag29", at: 601350, src: "deployment ctrl", dst: API, layer: "api", size: "1.4 KB", title: "新建 ReplicaSet", path: ["web-deploy", "web-rs2"],
-          says: "Deployment 控制器为 1.9.0 模板创建 ReplicaSet，先启动 1 个副本。",
+          says: "Deployment Controller 为 1.9.0 模板创建 ReplicaSet，先启动 1 个副本。",
           info: `POST …/replicasets  ${RS2} · replicas 1`,
           res: { "web-rs2": rs2("期望 1 个 · v1.9.0", "creating") },
           decoded: [sec("请求体 · ReplicaSet", [["metadata.name", RS2], ["spec.replicas", "1"], ["labels.pod-template-hash", "7b5d4c9f6"]])],
@@ -420,7 +420,7 @@ export const argocdGitops: Lesson = {
     {
       title: "有人手动扩容",
       subtitle: "kubectl 命令仍然能执行",
-      body: "十分钟后，流量突然上升，你手动给 web 扩容。Kubernetes 按 kubectl 的请求把副本数增加了 2 个。Argo CD 是监听变化的控制器，并没有在准入阶段拦截这个请求。等 API 服务器保存修改后，负责更新集群缓存的那条 watch 连接就会把变更通知送到 Argo CD。",
+      body: "十分钟后，流量突然上升，你手动给 web 扩容。Kubernetes 按 kubectl 的请求把副本数增加了 2 个。Argo CD 是监听变化的 Controller，并没有在准入阶段拦截这个请求。等 API Server 保存修改后，负责更新集群缓存的那条 watch 连接就会把变更通知送到 Argo CD。",
       facts: [
         ["命令", "kubectl scale deployment web --replicas=5"],
         ["当前目标", "集群期望 5 个 Pod，Git 仍写着 3 个"],
@@ -439,7 +439,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag33", at: 1200040, src: "replicaset ctrl", dst: API, layer: "api", size: "1.5 KB", title: "新增 2 个 Pod", path: ["web-rs2", "web-rs2"],
-          says: "ReplicaSet 控制器又创建了 2 个 Pod，但它们还没来得及启动。",
+          says: "ReplicaSet Controller 又创建了 2 个 Pod，但它们还没来得及启动。",
           info: `POST …/pods ×2  ${RS2}-t8wck · ${RS2}-n4pld`,
           pods: { node1: ["other", "other", "v2", "starting"], node2: ["other", "v2", "v2", "starting"] },
           res: { "web-rs2": rs2("5 个 Pod · Git 指定 3 个") },
@@ -450,7 +450,7 @@ export const argocdGitops: Lesson = {
     {
       title: "自动纠正手动修改",
       subtitle: "这次自愈发生在同一秒内",
-      body: "放大看 node-1。控制器收到通知后，优先把 web 放入调谐队列，准备再次比较期望状态和实际状态。它已经缓存了当前提交，这次不用访问 Git。集群里的 Deployment 要 5 个副本，Git 要 3 个，同步状态变成 OutOfSync。因为开启了 selfHeal，控制器自动发起同步，用 apply 把副本数改回 3。关闭 selfHeal 后，Argo CD 只报告差异，保留手动修改。有些团队会特意这样配置，方便故障期间手动扩容。",
+      body: "放大看 node-1。Controller 收到通知后，优先把 web 放回工作队列，准备再次比较期望状态和实际状态。它已经缓存了当前提交，这次不用访问 Git。集群里的 Deployment 要 5 个副本，Git 要 3 个，同步状态变成 OutOfSync。因为开启了 selfHeal，Controller 自动发起同步，用 apply 把副本数改回 3。关闭 selfHeal 后，Argo CD 只报告差异，保留手动修改。有些团队会特意这样配置，方便故障期间手动扩容。",
       facts: [
         ["发现差异", "spec.replicas 为 5，Git 中为 3"],
         ["自愈操作", "立即同步有差异的对象"],
@@ -462,7 +462,7 @@ export const argocdGitops: Lesson = {
       events: [
         ev({
           id: "ag34", at: 1200150, src: API, dst: CTRL, layer: "control", size: "1.1 KB", title: "收到扩容通知", path: ["ac.api", "ac.ctrl"],
-          says: "控制器通过 watch 收到 Deployment web 的变化，目标副本数已改成 5。",
+          says: "Controller 通过 watch 收到 Deployment web 的变化，目标副本数已改成 5。",
           info: "WATCH MODIFIED Deployment default/web",
           decoded: [sec("监听到的变更", [["spec.replicas", "3 → 5", true], ["source", "维护集群缓存的同一条 watch 连接"], ["影响", "立即用已缓存的提交重新检查 web"]])],
         }),
@@ -475,7 +475,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag36", at: 1200250, src: CTRL, dst: CTRL, layer: "control", size: " - ", title: "启动自愈", path: ["ac.ctrl", "ac.ctrl"],
-          says: "策略中开启了 selfHeal，控制器自动发起同步。",
+          says: "策略中开启了 selfHeal，Controller 自动发起同步。",
           info: "PUT …/applications/web  spec.operation: sync · resources: Deployment default/web",
           decoded: [sec("自动自愈", [["同步内容", "只同步这一个出现漂移的对象"], ["revision", `${C2}… · Git 中没有变化`], ["首次尝试", "立即"], ["再次出现漂移时", "依次等待 2 秒、6 秒、18 秒，重试间隔最长 5 分钟"]])],
           note: "如果新提交本身同步失败，默认不会靠这套机制反复重试。自动同步通常只为同一版本尝试一次，失败后显示错误，等新提交或手动同步。",
@@ -511,7 +511,7 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag39", at: 1800040, src: SERVER, dst: API, layer: "api", size: "0.6 KB", title: "刷新应用", path: ["ac.server", "ac.api"],
-          says: "argocd-server 把 web 标记为待刷新，控制器再次请求拉取并生成清单。",
+          says: "argocd-server 把 web 标记为待刷新，Controller 再次请求拉取并生成清单。",
           info: "PATCH …/applications/web → watch → ls-remote → fetch → kustomize build",
           decoded: [sec("渲染结果", [["revision", `${C3}d02c…`, true], ["ConfigMap", "清单中已没有这个对象"], ["Service · Deployment", "没有变化"]])],
         }),
@@ -575,11 +575,11 @@ export const argocdGitops: Lesson = {
         }),
         ev({
           id: "ag45", at: 3000000, src: "kube-controller-manager", dst: API, layer: "drop", size: "0.4 KB", title: "十分钟后进度超时", path: ["kcm", "api"],
-          says: "Deployment 控制器报告发布进度超时，Argo CD 把健康状况改为 Degraded。",
+          says: "Deployment Controller 报告发布进度超时，Argo CD 把健康状况改为 Degraded。",
           info: "PATCH …/deployments/web/status  Progressing=False · ProgressDeadlineExceeded",
           res: { "web-app": app("Synced · Degraded") },
           decoded: [
-            sec("Deployment 控制器", [["progressDeadlineSeconds", "600 · 默认值"], ["Progressing 条件", "False · ProgressDeadlineExceeded", true], ["message", `ReplicaSet "${RS3}" has timed out progressing.`], ["旧 Pod", "仍有 3 个在服务，进度超时本身不会移除它们"]]),
+            sec("Deployment Controller", [["progressDeadlineSeconds", "600 · 默认值"], ["Progressing 条件", "False · ProgressDeadlineExceeded", true], ["message", `ReplicaSet "${RS3}" has timed out progressing.`], ["旧 Pod", "仍有 3 个在服务，进度超时本身不会移除它们"]]),
             sec("Argo CD", [["sync", "仍为 Synced"], ["health", 'Degraded · Deployment "web" exceeded its progress deadline', true]]),
           ],
         }),
@@ -615,10 +615,10 @@ export const argocdGitops: Lesson = {
   timingNote: "图中是一轮示例操作的时间，变更之间相隔十分钟。这里采用两个默认设置。Deployment 的 progressDeadlineSeconds 为 600 秒，持续这么久没有进展就会报告超时。无论是否收到 Webhook，Argo CD 每隔 2 到 3 分钟都会比较一次 Application 对应的集群资源和 Git 配置。",
   summary: {
     title: "以 Git 为准",
-    body: "Argo CD 的控制器反复检查每个 Application。它先读 Git 中的期望状态，再查集群现状，最后按策略处理差异。提交变更后，Webhook 触发刷新，控制器拉取并应用清单。手动修改通过 watch 传来，本例的 selfHeal 在一秒内将其撤销。启用 prune 后，删除清单也会清理对应资源。Synced 只说明集群配置与 Git 一致。要判断这次发布是否正常，还得看健康状况。",
+    body: "Argo CD 的 Controller 反复检查每个 Application。它先读 Git 中的期望状态，再查集群现状，最后按策略处理差异。提交变更后，Webhook 触发刷新，Controller 拉取并应用清单。手动修改通过 watch 传来，本例的 selfHeal 在一秒内将其撤销。启用 prune 后，删除清单也会清理对应资源。Synced 只说明集群配置与 Git 一致。要判断这次发布是否正常，还得看健康状况。",
     facts: [
       ["期望状态", "repo-server 根据指定提交生成的资源清单"],
-      ["实际状态", "控制器通过 list 和 watch 维护的本地缓存"],
+      ["实际状态", "Controller 通过 list 和 watch 维护的本地缓存"],
       ["刷新时机", "收到 Webhook 立即刷新，平时每隔 2 到 3 分钟刷新"],
       ["下一课", "安装 Helm Chart"],
     ],

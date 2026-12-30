@@ -86,47 +86,47 @@ const CLUSTER: Def[] = [
   },
   {
     id: "lb", level: "cluster", g: [80, -8], foot: [28, 28], name: "负载均衡器", sub: "203.0.113.50",
-    about: "由 LoadBalancer 类型的 Service 申请的云负载均衡器。这里它把流量转发到健康节点的 NodePort。",
+    about: "由 LoadBalancer 类型的 Service 申请的云负载均衡器。这里它把流量转发到健康 Node 的 NodePort。",
     label: below(50), box: [-80, -55, 80, 90], art: memo(loadBalancer(S)),
   },
   {
     id: "you", level: "cluster", g: [0, 50], foot: [23, 28], name: "你的电脑 · kubectl", sub: "192.168.1.10",
-    about: "kubectl 使用 kubeconfig 中的地址和凭证，与集群的 API 服务器通信。",
+    about: "kubectl 使用 kubeconfig 中的地址和凭证，与集群的 API Server 通信。",
     label: below(46), box: [-80, -75, 80, 85], art: memo(laptop(S)),
   },
   {
-    id: "sched", level: "cluster", g: [-28, 0], foot: [20, 20], name: "调度器", sub: "10.0.0.10:10259",
-    about: "通过 API 服务器监听未分配节点的 Pod，为每个 Pod 选择合适的节点并写回结果。",
+    id: "sched", level: "cluster", g: [-28, 0], foot: [20, 20], name: "Scheduler", sub: "10.0.0.10:10259",
+    about: "kube-scheduler 为每个待调度的 Pod 选择一个 Node，再把决定交给 API Server。选中的机器上，kubelet 会接手启动容器。",
     label: below(38), box: [-80, -50, 60, 70], art: memo(scheduler(S)),
   },
   {
-    id: "kcm", level: "cluster", g: [-28, -24], foot: [20, 20], name: "控制器管理器", sub: "10.0.0.10:10257",
-    about: "运行 Deployment、ReplicaSet、Job 和节点生命周期等内置控制器。各控制器监听 API 服务器，逐步让实际状态符合期望状态。",
+    id: "kcm", level: "cluster", g: [-28, -24], foot: [20, 20], name: "Controller Manager", sub: "10.0.0.10:10257",
+    about: "kube-controller-manager 在同一个进程里运行多个 Controller。比如 Deployment Controller 创建 ReplicaSet，ReplicaSet Controller 则负责补齐 Pod。",
     label: [0, -62, "middle"], box: [-90, -85, 90, 40], art: memo(controllerManager(S)),
   },
   {
     id: "etcd", level: "cluster", g: [0, -24], foot: [21, 21], name: "etcd", sub: "10.0.0.10:2379",
-    about: "保存集群状态的键值数据库。图中只有 API 服务器直接读写 etcd。",
+    about: "保存集群状态的键值数据库。图中只有 API Server 直接读写 etcd。",
     label: [34, -14, "start"], box: [-40, -60, 160, 30], art: memo(etcd(S)),
   },
   {
-    id: "api", level: "cluster", g: [0, 0], foot: [23, 23], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "集群的访问入口。其他组件通过它读写集群状态，由它与 etcd 通信。",
+    id: "api", level: "cluster", g: [0, 0], foot: [23, 23], name: "API Server", sub: "10.0.0.10:6443",
+    about: "kube-apiserver 是集群的入口。kubectl 和集群里的组件都通过它读写对象、监听变化。它把数据存入 etcd。",
     label: below(48), box: [-80, -70, 80, 80], art: memo(apiServer(S)),
   },
   {
     id: "node1", level: "cluster", g: [36, 10], foot: [37, 37], name: "node-1", sub: "10.0.1.11 · Pod 网段 10.244.1.0/24", opens: "node1",
-    about: "运行 Pod 的工作节点。点击查看内部结构。",
+    about: "这台 Worker Node 上运行着 Pod、kubelet 和容器运行时。点击查看内部结构。",
     label: below(58), box: [-90, -60, 90, 95], art: (slots) => workerNode(S, slots),
   },
   {
     id: "node2", level: "cluster", g: [36, -26], foot: [37, 37], name: "node-2", sub: "10.0.1.12 · Pod 网段 10.244.2.0/24", opens: "node2",
-    about: "运行 Pod 的工作节点。点击查看内部结构。",
+    about: "这台 Worker Node 上运行着 Pod、kubelet 和容器运行时。点击查看内部结构。",
     label: [76, -2, "start"], box: [-90, -60, 250, 60], art: (slots) => workerNode(S, slots),
   },
   {
     id: "node3", level: "cluster", g: [36, -62], foot: [37, 37], name: "node-3", sub: "10.0.1.13 · Pod 网段 10.244.3.0/24", joins: true,
-    about: "本课中途加入集群的工作节点。这台机器刚加入时，还没有运行任何 Pod。",
+    about: "本课中途加入集群的 Worker Node。这台机器刚加入时，还没有运行任何 Pod。",
     label: [76, -2, "start"], box: [-90, -60, 250, 60], art: (slots) => workerNode(S, slots),
   },
   {
@@ -191,12 +191,12 @@ const CLUSTER: Def[] = [
   },
   {
     id: "gke", level: "cluster", g: [-40, 50], foot: [18, 18], name: "GKE API", sub: "container.googleapis.com",
-    about: "Google Kubernetes Engine 在集群外提供的 API。它在 Google 的项目中创建并运行控制平面，向 Compute Engine 申请工作节点。",
+    about: "Google Kubernetes Engine 在集群外提供的 API。它在 Google 的项目中创建并运行 Control Plane，向 Compute Engine 申请 Worker Node。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GKE")),
   },
   {
     id: "gce", level: "cluster", g: [84, -62], foot: [18, 18], name: "Compute Engine", sub: "compute.googleapis.com",
-    about: "Google Cloud 用来管理虚拟机、实例组、负载均衡器和防火墙规则的 API。它管理的每个节点都是一台虚拟机，Pod 由 Kubernetes 管理。",
+    about: "Google Cloud 用来管理虚拟机、实例组、负载均衡器和防火墙规则的 API。它管理的每个 Node 都是一台虚拟机，Pod 由 Kubernetes 管理。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GCE")),
   },
 ]
@@ -216,13 +216,13 @@ function nodeActors(n: NodeInfo): Def[] {
   const L = n.level
   return [
     {
-      id: id("api"), level: L, g: [-90, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-      about: "节点与控制平面的通信入口。kubelet 通过它监听分配给本节点的 Pod，并上报运行状态。",
+      id: id("api"), level: L, g: [-90, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+      about: "Node 与 Control Plane 的通信入口。kubelet 通过它监听分配给本机的 Pod，并上报运行状态。",
       label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
     },
     {
       id: id("kubelet"), level: L, g: [-24, -44], foot: [21, 16], name: "kubelet", sub: "节点代理",
-      about: "每个工作节点都运行 kubelet。它监听分配给本节点的 Pod，并调用容器运行时启动容器。",
+      about: "每个 Worker Node 都运行 kubelet。它监听分配给本机的 Pod，并调用容器运行时启动容器。",
       label: below(36), box: [-70, -50, 70, 60], art: memo(chip(S, 9, 7, 3, "kubelet")),
     },
     {
@@ -232,7 +232,7 @@ function nodeActors(n: NodeInfo): Def[] {
     },
     {
       id: id("eth0"), level: L, g: [-60, 8], foot: [14, 12], name: "eth0", sub: `${n.ip} · 节点网卡`,
-      about: "节点的网卡。这个示例中，从节点外部发来的包都从这里进入。",
+      about: "Node 的网卡。这个示例中，从 Node 外部发来的包都从这里进入。",
       label: below(30), box: [-80, -40, 80, 55], art: memo(chip(S, 6, 5, 1.6, "eth0")),
     },
     {
@@ -242,7 +242,7 @@ function nodeActors(n: NodeInfo): Def[] {
     },
     {
       id: id("flannel"), level: L, g: [-24, 48], foot: [21, 14], name: "flannel.1", sub: `VXLAN 设备 · ${n.flannelIp}`,
-      about: "flannel 创建的虚拟网络设备。跨节点发送时，它把数据包封装进 UDP 包，收到包时再解封装。",
+      about: "flannel 创建的虚拟网络设备。跨 Node 发送时，它把数据包封装进 UDP 包，收到包时再解封装。",
       label: below(34), box: [-80, -45, 80, 60], art: memo(chip(S, 9, 6, 2.2, "flannel.1")),
     },
     {
@@ -257,7 +257,7 @@ function nodeActors(n: NodeInfo): Def[] {
     },
     {
       id: id("podB"), level: L, g: [52, 36], foot: [20, 20], name: n.podB[0], sub: n.podB[1],
-      about: "同一节点上的另一个 Pod，也接入这座网桥。",
+      about: "同一 Node 上的另一个 Pod，也接入这座网桥。",
       label: below(46), box: [-90, -70, 90, 75], art: memo(pod(S * 0.85)),
     },
   ]
@@ -266,7 +266,7 @@ function nodeActors(n: NodeInfo): Def[] {
 const POD: Def[] = [
   {
     id: "p.veth", level: "pod", g: [-44, 24], foot: [16, 12], name: "veth3b1c", sub: "节点端 · 接入 cni0",
-    about: "一对虚拟网络接口中的一端，接在节点的网桥上。另一端是 Pod 中的 eth0。",
+    about: "一对虚拟网络接口中的一端，接在 Node 的网桥上。另一端是 Pod 中的 eth0。",
     label: below(30), box: [-80, -40, 80, 55], art: memo(chip(S, 7, 5, 1.6, "veth")),
   },
   {
@@ -289,8 +289,8 @@ const POD: Def[] = [
 /** Two Pods with a proxy beside each app, and the control plane that configures both proxies. */
 const MESH: Def[] = [
   {
-    id: "m.istiod", level: "mesh", g: [0, -54], foot: [23, 18], name: "istiod", sub: "控制平面 · :15012",
-    about: "Istio 的控制平面，负责给新 Pod 注入代理、签发证书、推送配置。应用之间的请求不经过它。",
+    id: "m.istiod", level: "mesh", g: [0, -54], foot: [23, 18], name: "istiod", sub: "Control Plane · :15012",
+    about: "Istio 的 Control Plane，负责给新 Pod 注入代理、签发证书、推送配置。应用之间的请求不经过它。",
     label: [52, -12, "start"], box: [-60, -60, 220, 40], art: memo(chip(S, 10, 8, 5, "istiod")),
   },
   {
@@ -305,7 +305,7 @@ const MESH: Def[] = [
   },
   {
     id: "m.wproxy", level: "mesh", g: [-24, -16], foot: [23, 16], name: "istio-proxy", sub: "Envoy · 出站 :15001",
-    about: "与 web 运行在同一个 Pod 中的 Envoy 边车代理。它选择每次调用的目的地并加密流量。",
+    about: "与 web 运行在同一个 Pod 中的 Envoy Sidecar 代理。它选择每次调用的目的地并加密流量。",
     label: [0, -60, "middle"], box: [-70, -85, 70, 30], art: memo(chip(S, 10, 7, 4, "istio-proxy")),
   },
   {
@@ -325,7 +325,7 @@ const MESH: Def[] = [
   },
   {
     id: "m.aproxy", level: "mesh", g: [60, -16], foot: [23, 16], name: "istio-proxy", sub: "Envoy · 入站 :15006",
-    about: "api Pod 内的边车代理。它先检查调用方的身份和访问权限，再把请求交给 api。",
+    about: "api Pod 内的 Sidecar 代理。它先检查调用方的身份和访问权限，再把请求交给 api。",
     label: [0, -60, "middle"], box: [-70, -85, 70, 30], art: memo(chip(S, 10, 7, 4, "istio-proxy")),
   },
   {
@@ -340,12 +340,12 @@ const MESH: Def[] = [
   },
   {
     id: "m.v1b", level: "mesh", g: [20, 54], foot: [18, 18], name: "api-v1-…-m9x2t", sub: "10.244.1.42",
-    about: "另一个同版本的 api Pod，也有自己的边车代理。",
+    about: "另一个同版本的 api Pod，也有自己的 Sidecar 代理。",
     label: below(40), box: [-80, -60, 80, 70], art: memo(pod(S * 0.75)),
   },
   {
     id: "m.v2", level: "mesh", g: [62, 54], foot: [18, 18], name: "api-v2-…-q7zr5", sub: "10.244.2.43",
-    about: "新版本的 api Pod，有自己的边车代理。",
+    about: "新版本的 api Pod，有自己的 Sidecar 代理。",
     label: below(40), box: [-80, -60, 80, 70], art: memo(pod(S * 0.75)),
   },
 ]
@@ -353,8 +353,8 @@ const MESH: Def[] = [
 /** The same two Pods in ambient mode: no sidecars, one ztunnel per node and an optional waypoint. */
 const AMBIENT: Def[] = [
   {
-    id: "a.cni", level: "ambient", g: [-54, -22], foot: [18, 14], name: "istio-cni", sub: "每节点一个",
-    about: "由 DaemonSet 部署到每个节点。它从节点进入各个 Pod 的网络命名空间，设置流量重定向规则。",
+    id: "a.cni", level: "ambient", g: [-54, -22], foot: [18, 14], name: "istio-cni", sub: "每个 Node 一个",
+    about: "由 DaemonSet 部署到每个 Node。它从 Node 进入各个 Pod 的网络命名空间，设置流量重定向规则。",
     label: [0, -48, "middle"], box: [-70, -75, 70, 30], art: memo(chip(S, 8, 6, 2.2, "istio-cni")),
   },
   {
@@ -363,18 +363,18 @@ const AMBIENT: Def[] = [
     label: below(44), box: [-80, -65, 80, 75], art: memo(pod(S * 0.85)),
   },
   {
-    id: "a.zt1", level: "ambient", g: [-22, 10], foot: [20, 16], name: "ztunnel", sub: "每节点一个",
-    about: "同一节点上的 Pod 共用这个轻量代理。它负责加密、身份验证和连接级策略，不解析 HTTP。",
+    id: "a.zt1", level: "ambient", g: [-22, 10], foot: [20, 16], name: "ztunnel", sub: "每个 Node 一个",
+    about: "同一 Node 上的 Pod 共用这个轻量代理。它负责加密、身份验证和连接级策略，不解析 HTTP。",
     label: below(38), box: [-70, -50, 70, 65], art: memo(chip(S, 9, 7, 3, "ztunnel", "hot")),
   },
   {
     id: "a.waypoint", level: "ambient", g: [0, -44], foot: [23, 16], name: "waypoint", sub: "Envoy · 可选",
-    about: "通过独立的 Deployment 运行的 Envoy 代理。某个 Service 或命名空间需要 HTTP 路由、重试或访问规则时，可以为它添加一个 waypoint。",
+    about: "通过独立的 Deployment 运行的 Envoy 代理。某个 Service 或 Namespace 需要 HTTP 路由、重试或访问规则时，可以为它添加一个 waypoint。",
     label: [0, -60, "middle"], box: [-80, -85, 80, 30], art: memo(chip(S, 10, 7, 4, "waypoint")),
   },
   {
-    id: "a.zt2", level: "ambient", g: [22, 10], foot: [20, 16], name: "ztunnel", sub: "每节点一个",
-    about: "api 所在节点的代理。加密隧道到这里结束，代理解密后把数据交给 api。",
+    id: "a.zt2", level: "ambient", g: [22, 10], foot: [20, 16], name: "ztunnel", sub: "每个 Node 一个",
+    about: "api 所在 Node 的代理。加密隧道到这里结束，代理解密后把数据交给 api。",
     label: below(38), box: [-70, -50, 70, 65], art: memo(chip(S, 9, 7, 3, "ztunnel", "hot")),
   },
   {
@@ -388,7 +388,7 @@ const AMBIENT: Def[] = [
 const ADMISSION: Def[] = [
   {
     id: "g.client", level: "admission", g: [-116, 14], foot: [18, 22], name: "你的电脑 · kubectl", sub: "或其他客户端",
-    about: "发起请求的客户端。无论是 kubectl、控制器还是 CI 任务，请求都要经过同样的检查。",
+    about: "发起请求的客户端。无论是 kubectl、Controller 还是 CI 任务，请求都要经过同样的检查。",
     label: below(40), box: [-70, -60, 70, 70], art: memo(laptop(S * 0.8)),
   },
   {
@@ -418,12 +418,12 @@ const ADMISSION: Def[] = [
   },
   {
     id: "g.etcd", level: "admission", g: [92, 14], foot: [18, 18], name: "etcd", sub: "已保存",
-    about: "保存集群状态的数据库。对象存入这里之后，控制器才能通过 API 服务器感知它。",
+    about: "保存集群状态的数据库。对象存入这里之后，Controller 才能通过 API Server 感知它。",
     label: below(36), box: [-60, -50, 60, 60], art: memo(etcd(S * 0.85)),
   },
   {
-    id: "g.kyverno", level: "admission", g: [16, -30], optional: true, foot: [23, 18], name: "准入控制器", sub: "HTTPS :9443",
-    about: "Kyverno 的 Webhook 服务端。API 服务器把对象发给它，然后等待处理结果。",
+    id: "g.kyverno", level: "admission", g: [16, -30], optional: true, foot: [23, 18], name: "Admission Controller", sub: "HTTPS :9443",
+    about: "Kyverno 的 Webhook 服务端。API Server 把对象发给它，然后等待处理结果。",
     label: [0, -56, "middle"], box: [-80, -80, 80, 40], art: memo(chip(S, 10, 8, 4, "webhook")),
   },
   {
@@ -442,7 +442,7 @@ const ADMISSION: Def[] = [
 const FALCO: Def[] = [
   {
     id: "f.web", level: "falco", g: [-88, -28], foot: [20, 20], name: "web-…-x2kqp", sub: "10.244.2.17",
-    about: "一个普通的 web Pod。容器里的进程使用节点的内核，每次启动程序都会经过这个内核。",
+    about: "一个普通的 web Pod。容器里的进程使用 Node 的内核，每次启动程序都会经过这个内核。",
     label: [-38, -8, "end"], box: [-140, -65, 60, 45], art: memo(pod(S * 0.85)),
   },
   {
@@ -467,12 +467,12 @@ const FALCO: Def[] = [
   },
   {
     id: "f.libs", level: "falco", g: [0, 4], foot: [18, 14], name: "Falco 库", sub: "进程表",
-    about: "libscap 和 libsinsp 读取原始事件，维护节点进程表。这样每个事件都可以关联到父进程、用户和终端。",
+    about: "libscap 和 libsinsp 读取原始事件，维护 Node 进程表。这样每个事件都可以关联到父进程、用户和终端。",
     label: below(32), box: [-70, -40, 70, 55], art: memo(chip(S, 8, 6, 2.6, "libs")),
   },
   {
     id: "f.meta", level: "falco", g: [0, -28], foot: [18, 14], name: "容器插件", sub: "容器 ID → Pod",
-    about: "Falco 插件，在本地缓存节点上各个容器的名称、镜像、所属 Pod 和命名空间。",
+    about: "Falco 插件，在本地缓存 Node 上各个容器的名称、镜像、所属 Pod 和 Namespace。",
     label: [0, -42, "middle"], box: [-70, -70, 70, 30], art: memo(chip(S, 8, 6, 2.6, "plugin")),
   },
   {
@@ -487,7 +487,7 @@ const FALCO: Def[] = [
   },
   {
     id: "f.sidekick", level: "falco", g: [92, -28], foot: [23, 16], name: "Falcosidekick", sub: "Service :2801",
-    about: "一个小型 Deployment，收集各节点的告警，并转发给聊天工具、值班通知系统、存储服务或响应引擎。每个目标可以单独设置最低告警级别。",
+    about: "一个小型 Deployment，收集各 Node 的告警，并转发给聊天工具、值班通知系统、存储服务或响应引擎。每个目标可以单独设置最低告警级别。",
     label: below(36), box: [-80, -45, 80, 60], art: memo(chip(S, 10, 7, 4, "sidekick", "hot")),
   },
   {
@@ -505,8 +505,8 @@ const FALCO: Def[] = [
 /** node-2 with its GPU: the kubelet and the device plugin it talks to, the runtime, and the card under the driver. */
 const GPU: Def[] = [
   {
-    id: "gp.api", level: "gpu", g: [-90, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "节点访问控制平面的入口。kubelet 向它报告节点上的 GPU，并监听分配给本节点的 Pod。",
+    id: "gp.api", level: "gpu", g: [-90, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+    about: "Node 访问 Control Plane 的入口。kubelet 向它报告 Node 上的 GPU，并监听分配给本机的 Pod。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
@@ -521,12 +521,12 @@ const GPU: Def[] = [
   },
   {
     id: "gp.llm", level: "gpu", g: [56, -10], foot: [20, 20], name: "llm", sub: "nvidia.com/gpu: 1",
-    about: "这个 Pod 申请了一块 GPU。容器可以访问分到的 /dev/nvidia0 和驱动库，看不到节点上未分配给它的 GPU。",
+    about: "这个 Pod 申请了一块 GPU。容器可以访问分到的 /dev/nvidia0 和驱动库，看不到 Node 上未分配给它的 GPU。",
     label: below(46), box: [-80, -65, 80, 75], art: memo(pod(S * 0.85)),
   },
   {
     id: "gp.registry", level: "gpu", g: [16, -92], foot: [18, 18], name: "镜像仓库", sub: "docker.io/vllm/vllm-openai", optional: true,
-    about: "存放容器镜像的仓库。containerd 从这里下载节点上还没有的镜像层。",
+    about: "存放容器镜像的仓库。containerd 从这里下载 Node 上还没有的镜像层。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.75, "OCI")),
   },
   {
@@ -536,12 +536,12 @@ const GPU: Def[] = [
   },
   {
     id: "gp.cache", level: "gpu", g: [102, -10], foot: [16, 12], name: "model-cache", sub: "PVC · /root/.cache/huggingface", optional: true,
-    about: "这个持久卷申领对应的卷挂在 vLLM 的权重缓存目录。首次下载完成后，Pod 重启时就能从卷中读取权重，无需重新联网下载。",
+    about: "这个 PVC 绑定的卷挂载在 vLLM 缓存模型权重的目录上。首次下载完成后，Pod 重启时就能从卷中读取权重，无需重新联网下载。",
     label: below(30), box: [-100, -40, 100, 55], art: memo(chip(S, 8, 5, 1.6, "cache")),
   },
   {
     id: "gp.plugin", level: "gpu", g: [-30, 6], foot: [21, 16], name: "nvidia-device-plugin", sub: "独立 Pod · 专用 gRPC 套接字",
-    about: "NVIDIA 的设备插件，每个 GPU 节点运行一个 Pod。它通过驱动发现 GPU，向 kubelet 报告，并告诉它如何把指定 GPU 交给容器。",
+    about: "NVIDIA 的设备插件，每个 GPU Node 运行一个 Pod。它通过驱动发现 GPU，向 kubelet 报告，并告诉它如何把指定 GPU 交给容器。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 4, "plugin", "hot")),
   },
   {
@@ -565,18 +565,18 @@ const GPU: Def[] = [
  *  the file they render into, and the two servers they talk to. */
 const VAULT: Def[] = [
   {
-    id: "v.api", level: "vault", g: [-110, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443 · TokenReview",
-    about: "集群的 API 服务器。Vault 通过 TokenReview 向它确认代理提交的令牌是否真实有效。",
+    id: "v.api", level: "vault", g: [-110, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443 · TokenReview",
+    about: "集群的 API Server。Vault 通过 TokenReview 向它确认代理提交的令牌是否真实有效。",
     label: below(36), box: [-90, -60, 90, 60], art: memo(apiServer(S * 0.6)),
   },
   {
     id: "v.token", level: "vault", g: [-48, -44], foot: [19, 13], name: "serviceaccount/token", sub: "Pod 默认挂载的 JWT",
-    about: "kubelet 为 Pod 使用的 ServiceAccount web 挂载的令牌。应用访问 API 服务器时也能使用这种令牌。本例中，代理用它向 Vault 证明 Pod 的身份。",
+    about: "kubelet 为 Pod 使用的 ServiceAccount web 挂载的令牌。应用访问 API Server 时也能使用这种令牌。本例中，代理用它向 Vault 证明 Pod 的身份。",
     label: below(30), box: [-100, -40, 100, 55], art: memo(chip(S, 8, 6, 2.2, "token")),
   },
   {
-    id: "v.init", level: "vault", g: [0, -44], foot: [23, 16], name: "vault-agent-init", sub: "初始化容器 · 完成后退出",
-    about: "注入器添加的初始化容器。它登录 Vault、读取密钥、写入文件，然后退出。等它成功完成，应用容器才能启动。",
+    id: "v.init", level: "vault", g: [0, -44], foot: [23, 16], name: "vault-agent-init", sub: "Init Container · 完成后退出",
+    about: "注入器添加的 Init Container。它登录 Vault、读取密钥、写入文件，然后退出。等它成功完成，应用容器才能启动。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "init", "hot")),
   },
   {
@@ -595,8 +595,8 @@ const VAULT: Def[] = [
     label: below(30), box: [-90, -40, 90, 55], art: memo(chip(S, 8, 6, 2, "file")),
   },
   {
-    id: "v.side", level: "vault", g: [24, -4], foot: [23, 16], name: "vault-agent", sub: "边车容器 · 持续运行",
-    about: "常驻的边车容器。它独立登录 Vault，定期续签令牌，每五分钟重新获取一次密钥，把 Vault 中的变化同步到文件里。",
+    id: "v.side", level: "vault", g: [24, -4], foot: [23, 16], name: "vault-agent", sub: "Sidecar · 持续运行",
+    about: "常驻的 Sidecar。它独立登录 Vault，定期续签令牌，每五分钟重新获取一次密钥，把 Vault 中的变化同步到文件里。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "sidecar")),
   },
 ]
@@ -604,13 +604,13 @@ const VAULT: Def[] = [
 /** node-1 with Argo CD on it: the three Pods that do the work, the repository they read, and the API server they both serve and deploy to. */
 const ARGOCD: Def[] = [
   {
-    id: "ac.api", level: "argocd", g: [-96, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "这个 Kubernetes API 服务器既提供 Argo CD 监听的 Application 对象，也接收 Argo CD 提交的资源清单。",
+    id: "ac.api", level: "argocd", g: [-96, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+    about: "这个 Kubernetes API Server 既提供 Argo CD 监听的 Application 对象，也接收 Argo CD 提交的资源清单。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
-    id: "ac.ctrl", level: "argocd", g: [-44, -44], foot: [23, 16], name: "application-controller", sub: "调谐每个 Application",
-    about: "Argo CD 的应用控制器。它逐个读取 Application 的期望状态和集群现状，比较差异，再按策略决定是否同步。",
+    id: "ac.ctrl", level: "argocd", g: [-44, -44], foot: [23, 16], name: "application-controller", sub: "检查每个 Application 的状态",
+    about: "Argo CD 的 Application Controller。它逐个读取 Application 的期望状态和集群现状，比较差异，再按策略决定是否同步。",
     label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "controller", "hot")),
   },
   {
@@ -620,12 +620,12 @@ const ARGOCD: Def[] = [
   },
   {
     id: "ac.git", level: "argocd", g: [56, -44], foot: [18, 18], name: "GitHub", sub: "kubelearn/demo-config",
-    about: "repo-server 从这里拉取代码。main 分支有新提交时，GitHub 通过 Webhook 通知 Argo CD 的 API 服务器。",
+    about: "repo-server 从这里拉取代码。main 分支有新提交时，GitHub 通过 Webhook 通知 Argo CD 的 API Server。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.85, "GIT")),
   },
   {
     id: "ac.server", level: "argocd", g: [-24, 4], foot: [23, 16], name: "argocd-server", sub: "网页、命令行和 Webhook",
-    about: "这是 Argo CD 自己的 API 服务器，为网页和 argocd 命令提供接口，也接收 GitHub 发来的 Webhook。同步由应用控制器负责。",
+    about: "这是 Argo CD 自己的 API Server，为网页和 argocd 命令提供接口，也接收 GitHub 发来的 Webhook。同步由 Application Controller 负责。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "server")),
   },
 ]
@@ -634,13 +634,13 @@ const ARGOCD: Def[] = [
  *  the challenge, the solver Pod that answers it, and the two things outside the node they talk to. */
 const CERTMANAGER: Def[] = [
   {
-    id: "cm.api", level: "certmanager", g: [-96, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "集群的 API 服务器。cert-manager 把签发流程各阶段的状态保存在这里，对应的对象有 Certificate、CertificateRequest、Order 和 Challenge。",
+    id: "cm.api", level: "certmanager", g: [-96, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+    about: "集群的 API Server。cert-manager 把签发流程各阶段的状态保存在这里，对应的对象有 Certificate、CertificateRequest、Order 和 Challenge。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
-    id: "cm.ctrl", level: "certmanager", g: [-44, -44], foot: [23, 16], name: "cert-manager", sub: "控制器 · cert-manager 命名空间",
-    about: "cert-manager 控制器负责监听 Certificate。使用 ACME 签发者时，它还充当 ACME 客户端，用账号密钥为发往 Let's Encrypt 的请求签名。",
+    id: "cm.ctrl", level: "certmanager", g: [-44, -44], foot: [23, 16], name: "cert-manager", sub: "Controller · cert-manager Namespace",
+    about: "cert-manager Controller 负责监听 Certificate。使用 ACME 签发者时，它还充当 ACME 客户端，用账号密钥为发往 Let's Encrypt 的请求签名。",
     label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "cert-manager", "hot")),
   },
   {
@@ -654,8 +654,8 @@ const CERTMANAGER: Def[] = [
     label: below(42), box: [-80, -50, 80, 80], art: memo(loadBalancer(S * 0.78)),
   },
   {
-    id: "cm.nginx", level: "certmanager", g: [4, 4], foot: [23, 16], name: "ingress-nginx", sub: "控制器 · 10.244.1.20",
-    about: "Ingress 控制器。它把 Ingress 转换成 nginx 规则，临时应答组件只含一条路径的 Ingress 也一样。握手时，它使用各 Ingress 指定的 TLS Secret 中的证书。",
+    id: "cm.nginx", level: "certmanager", g: [4, 4], foot: [23, 16], name: "ingress-nginx", sub: "Controller · 10.244.1.20",
+    about: "Ingress Controller。它把 Ingress 转换成 nginx 规则，临时应答组件只含一条路径的 Ingress 也一样。握手时，它使用各 Ingress 指定的 TLS Secret 中的证书。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 10, 7, 4, "ingress-nginx")),
   },
   {
@@ -669,18 +669,18 @@ const CERTMANAGER: Def[] = [
  *  the server that scrapes and stores, Alertmanager, and one of web's Pods as a target. */
 const PROM: Def[] = [
   {
-    id: "pr.api", level: "prom", g: [-96, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "集群的 API 服务器。Operator 从这里读取 ServiceMonitor，写回 Prometheus 配置。Prometheus 通过监听这里的资源变化发现抓取目标。",
+    id: "pr.api", level: "prom", g: [-96, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+    about: "集群的 API Server。Operator 从这里读取 ServiceMonitor，写回 Prometheus 配置。Prometheus 通过监听这里的资源变化发现抓取目标。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
     id: "pr.op", level: "prom", g: [-44, -44], foot: [23, 16], name: "prometheus-operator", sub: "根据自定义资源生成配置",
-    about: "监听 ServiceMonitor 和 PrometheusRule 的控制器。它把这些对象合并成 Prometheus 配置，写入 Secret。实际抓取由 Prometheus 执行。",
+    about: "监听 ServiceMonitor 和 PrometheusRule 的 Controller。它把这些对象合并成 Prometheus 配置，写入 Secret。实际抓取由 Prometheus 执行。",
     label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "operator")),
   },
   {
-    id: "pr.reload", level: "prom", g: [4, -44], foot: [21, 16], name: "config-reloader", sub: "Prometheus Pod 中的边车",
-    about: "Prometheus 旁边的边车容器。它监听挂载进来的配置文件，发现变化后解压文件，通知 Prometheus 重新加载。",
+    id: "pr.reload", level: "prom", g: [4, -44], foot: [21, 16], name: "config-reloader", sub: "Prometheus Pod 中的 Sidecar",
+    about: "Prometheus 旁边的 Sidecar。它监听挂载进来的配置文件，发现变化后解压文件，通知 Prometheus 重新加载。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 9, 7, 3, "reloader")),
   },
   {
@@ -695,7 +695,7 @@ const PROM: Def[] = [
   },
   {
     id: "pr.prom", level: "prom", g: [4, 4], foot: [23, 18], name: "prometheus", sub: "10.244.1.30:9090",
-    about: "Prometheus 服务端通过 API 服务器发现抓取目标，每 30 秒拉取并存储一次指标，同时处理 PromQL 查询和告警规则求值。",
+    about: "Prometheus 服务端通过 API Server 发现抓取目标，每 30 秒拉取并存储一次指标，同时处理 PromQL 查询和告警规则求值。",
     label: below(40), box: [-90, -60, 90, 60], art: memo(chip(S, 10, 8, 5, "prometheus", "hot")),
   },
   {
@@ -709,8 +709,8 @@ const PROM: Def[] = [
  *  the log files on disk, and the Pod at the end of every stream. */
 const STREAMS: Def[] = [
   {
-    id: "sx.api", level: "streams", g: [-96, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "集群的 API 服务器。kubectl 的 logs、exec 和 port-forward 请求都先到达这里。它完成检查后，再单独建立到 kubelet 的连接。",
+    id: "sx.api", level: "streams", g: [-96, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+    about: "集群的 API Server。kubectl 的 logs、exec 和 port-forward 请求都先到达这里。它完成检查后，再单独建立到 kubelet 的连接。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
@@ -720,7 +720,7 @@ const STREAMS: Def[] = [
   },
   {
     id: "sx.cri", level: "streams", g: [4, -44], foot: [25, 16], name: "containerd", sub: "CRI · 127.0.0.1 上的流式服务",
-    about: "容器运行时。处理 exec 和 port-forward 时，它在节点的回环地址上开放一个短期流式端点，把 URL 交给 kubelet。它还负责将容器输出写入日志文件。",
+    about: "容器运行时。处理 exec 和 port-forward 时，它在 Node 的回环地址上开放一个短期流式端点，把 URL 交给 kubelet。它还负责将容器输出写入日志文件。",
     label: below(36), box: [-90, -50, 90, 60], art: memo(chip(S, 11, 7, 3, "containerd")),
   },
   {
@@ -739,13 +739,13 @@ const STREAMS: Def[] = [
  *  the volume two of them share, and the database the init containers wait for. */
 const INITPOD: Def[] = [
   {
-    id: "ip.api", level: "initpod", g: [-110, -44], foot: [14, 14], name: "API 服务器", sub: "10.0.0.10:6443",
-    about: "集群的 API 服务器。kubelet 把每个容器的状态上报到这里，kubectl get pod 展示的就是这些信息。",
+    id: "ip.api", level: "initpod", g: [-110, -44], foot: [14, 14], name: "API Server", sub: "10.0.0.10:6443",
+    about: "集群的 API Server。kubelet 把每个容器的状态上报到这里，kubectl get pod 展示的就是这些信息。",
     label: below(36), box: [-70, -60, 70, 60], art: memo(apiServer(S * 0.6)),
   },
   {
     id: "ip.kubelet", level: "initpod", g: [-58, -44], foot: [21, 16], name: "kubelet", sub: "node-2",
-    about: "节点代理，决定各容器的启动时机。这里先逐个运行普通初始化容器，再启动边车，最后启动应用。",
+    about: "节点代理，决定各容器的启动时机。这里先逐个运行普通 Init Container，再启动 Sidecar，最后启动应用。",
     label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "kubelet", "hot")),
   },
   {
@@ -755,32 +755,32 @@ const INITPOD: Def[] = [
   },
   {
     id: "ip.wait", level: "initpod", g: [-72, 2], foot: [21, 16], name: "wait-for-db", sub: "初始化 1 · 完成后退出",
-    about: "第一个初始化容器。它反复尝试连接数据库端口，收到响应后以退出码 0 结束。",
+    about: "第一个 Init Container。它反复尝试连接数据库端口，收到响应后以退出码 0 结束。",
     label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "init 1")),
   },
   {
     id: "ip.migrate", level: "initpod", g: [-30, 2], foot: [21, 16], name: "migrate", sub: "初始化 2 · 完成后退出",
-    about: "第二个初始化容器。它执行新版本需要的数据库结构变更，成功后以退出码 0 结束。",
+    about: "第二个 Init Container。它执行新版本需要的数据库结构变更，成功后以退出码 0 结束。",
     label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 3, "init 2")),
   },
   {
-    id: "ip.side", level: "initpod", g: [12, 2], foot: [23, 16], name: "log-shipper", sub: "初始化 3 · 常驻边车",
-    about: "原生边车容器，写在 initContainers 中，设置了 restartPolicy: Always。它比应用先启动，之后持续运行，负责读取并转发应用日志。",
+    id: "ip.side", level: "initpod", g: [12, 2], foot: [23, 16], name: "log-shipper", sub: "初始化 3 · 常驻 Sidecar",
+    about: "原生 Sidecar，写在 initContainers 中，设置了 restartPolicy: Always。它比应用先启动，之后持续运行，负责读取并转发应用日志。",
     label: below(36), box: [-100, -50, 100, 60], art: memo(chip(S, 10, 7, 4, "sidecar")),
   },
   {
     id: "ip.web", level: "initpod", g: [54, 2], foot: [21, 16], name: "orders", sub: "应用",
-    about: "应用本身。普通初始化容器全部成功结束、边车也已启动后，它才开始运行。",
+    about: "应用本身。普通 Init Container 全部成功结束、Sidecar 也已启动后，它才开始运行。",
     label: below(36), box: [-80, -50, 80, 60], art: memo(chip(S, 9, 7, 5, "orders", "hot")),
   },
   {
     id: "ip.logs", level: "initpod", g: [33, 32], foot: [19, 13], name: "/var/log/app", sub: "共享卷 · emptyDir",
-    about: "这个卷与 Pod 同寿命。应用把日志写到这里，边车挂载同一个卷并读取日志。",
+    about: "这个卷与 Pod 同寿命。应用把日志写到这里，Sidecar 挂载同一个卷并读取日志。",
     label: below(30), box: [-90, -40, 90, 55], art: memo(chip(S, 8, 6, 2, "logs")),
   },
   {
     id: "ip.db", level: "initpod", g: [-51, 66], foot: [18, 18], name: "Service db", sub: "10.96.40.12:5432 · Postgres",
-    about: "应用通过 Service 访问的数据库。初始化容器先等待数据库可用，再更新表结构，之后应用才能启动。",
+    about: "应用通过 Service 访问的数据库。Init Container 先等待数据库可用，再更新表结构，之后应用才能启动。",
     label: below(42), box: [-90, -60, 90, 80], art: memo(rack(S * 0.8, "DB")),
   },
 ]
@@ -822,51 +822,51 @@ const resource = (id: string, kind: ResourceKind, name: string, sub: string, abo
  *  events put them on screen, and no lesson shows two groups at once, so groups may share a spot. */
 const RESOURCES: Actor[] = [
   // workloads: a row behind the control plane, on the left
-  resource("web-hpa", "hpa", "HPA web", "CPU 目标利用率 60%", "Pod 水平自动扩缩器。它读取 Pod 指标，按当前值和目标值的比例算出所需副本数，再更新 Deployment。", [-66, 24]),
-  resource("web-app", "application", "Application web", "Synced · Healthy", "Argo CD 的 Application 指定了 Git 仓库和路径、部署目标集群和命名空间，以及同步策略。控制器将比较结果写入它的状态。", [-66, 24]),
-  resource("web-deploy", "deployment", "Deployment web", "3 个副本", "你提交的 Deployment 描述了期望的部署状态，由 API 服务器写入 etcd。它直接管理 ReplicaSet，后者再管理 Pod。", [-66, -12]),
-  resource("web-rs", "replicaset", "ReplicaSet …d8b4", "3 个 Pod", "这个 ReplicaSet 对应一个 Pod 模板哈希。控制器统计符合条件的 Pod，多了就删除，少了就创建。", [-66, -54]),
-  resource("web-pdb", "pdb", "PDB web-pdb", "minAvailable 2", "Pod 中断预算，规定主动驱逐时 web 至少要保留多少个健康 Pod。API 服务器会在每次驱逐前检查预算。", [-98, -54]),
+  resource("web-hpa", "hpa", "HPA web", "CPU 目标利用率 60%", "HPA（Horizontal Pod Autoscaler）根据 Pod 指标与目标值的比例，算出所需的副本数，再调整 Deployment。", [-66, 24]),
+  resource("web-app", "application", "Application web", "Synced · Healthy", "Argo CD 的 Application 指定了 Git 仓库和路径、部署目标集群和 Namespace，以及同步策略。Controller 将比较结果写入它的状态。", [-66, 24]),
+  resource("web-deploy", "deployment", "Deployment web", "3 个副本", "你在 Deployment 里写明应用镜像和副本数。Deployment Controller 读到这份配置后，创建或更新对应的 ReplicaSet。", [-66, -12]),
+  resource("web-rs", "replicaset", "ReplicaSet …d8b4", "3 个 Pod", "ReplicaSet 记录一版 Pod 模板和期望的副本数。ReplicaSet Controller 会清点它管理的 Pod，少了就补，多了就删。", [-66, -54]),
+  resource("web-pdb", "pdb", "PDB web-pdb", "minAvailable 2", "Pod 中断预算，规定主动驱逐时 web 至少要保留多少个健康 Pod。API Server 会在每次驱逐前检查预算。", [-98, -54]),
   resource("worker-so", "scaledobject", "ScaledObject worker", "0–10 · 队列 jobs", "KEDA 的 ScaledObject 指定要伸缩哪个 Deployment、副本数范围以及依据的指标。KEDA 据此创建 HPA，自己负责缩到零和从零启动。", [-98, 24]),
   resource("worker-hpa", "hpa", "HPA keda-hpa-worker", "由 KEDA 创建", "KEDA 创建和管理的普通 HPA。当副本数至少为 1 时，它根据队列长度调整副本数。", [-66, 24]),
   resource("worker-deploy", "deployment", "Deployment worker", "0 个副本", "这些工作进程从队列里领取任务。本例中，只有 KEDA 和 HPA 会调整它们的副本数。", [-66, -12]),
-  resource("team-deploy", "deployment", "Deployment app", "team-a", "团队的应用。ReplicaSet 每次根据这个 Pod 模板创建 Pod，准入组件都会对新 Pod 做一次检查。", [-66, -12]),
-  resource("team-rs", "replicaset", "ReplicaSet app-6d9f…", "team-a", "为 Deployment 创建 Pod。准入检查拒绝某个 Pod 时，错误会以 FailedCreate 事件记录在这个 ReplicaSet 上。", [-66, -54]),
+  resource("team-deploy", "deployment", "Deployment app", "team-a", "团队的应用。ReplicaSet Controller 每次按模板创建 Pod，准入组件都会对新 Pod 做一次检查。", [-66, -12]),
+  resource("team-rs", "replicaset", "ReplicaSet app-6d9f…", "team-a", "ReplicaSet Controller 负责创建 Pod。如果请求未通过准入检查，这个 ReplicaSet 上会出现 FailedCreate 事件。", [-66, -54]),
   resource("team-rs2", "replicaset", "ReplicaSet app-58c7…", "team-a", "修正 Pod 模板后创建的新 ReplicaSet。", [-98, -12]),
-  resource("web-rs2", "replicaset", "ReplicaSet …c9f6", "1 个 Pod", "新模板对应的 ReplicaSet。滚动更新期间，新副本集逐渐扩容，旧副本集逐渐缩容。", [-98, -12]),
+  resource("web-rs2", "replicaset", "ReplicaSet …c9f6", "1 个 Pod", "新模板对应的 ReplicaSet。滚动更新期间，新 ReplicaSet 逐渐扩容，旧 ReplicaSet 逐渐缩容。", [-98, -12]),
   resource("web-rs3", "replicaset", "ReplicaSet …e7a1", "1 个 Pod", "第三个版本的模板对应第三个 ReplicaSet。新版本未通过检查，上一版的 3 个副本继续提供服务。", [-78, -96]),
   // traffic: in front of the nodes
   // Argo Rollouts: the Rollout that replaces web's Deployment, its canary Service and Ingress, and the analysis that gates it
-  resource("web-ro", "rollout", "Rollout web", "金丝雀版", "Argo Rollouts 的自定义资源，包含 Pod 模板和金丝雀发布步骤。它的控制器让两个 ReplicaSet 并行运行，逐步切换流量。", [-66, -12]),
+  resource("web-ro", "rollout", "Rollout web", "金丝雀版", "Argo Rollouts 的自定义资源，包含 Pod 模板和金丝雀发布步骤。它的 Controller 让两个 ReplicaSet 并行运行，逐步切换流量。", [-66, -12]),
   resource("web-at", "analysistemplate", "AnalysisTemplate success-rate", "Prometheus", "金丝雀发布的评估标准，包括向 Prometheus 查询什么、多久查一次、什么结果算通过。", [-4, -68], [0, -52, "middle"]),
-  resource("web-ar", "analysisrun", "AnalysisRun", "Running", "Rollout 控制器在分析阶段根据模板创建的一次分析任务。测量结果决定发布继续还是中止。", [28, -68]),
-  resource("web-canary-svc", "service", "Service web-canary", "金丝雀版", "新版本使用的 Service。Rollout 控制器调整它的选择器，让它选中金丝雀副本集的 Pod。", [36, 112]),
-  resource("shop-ing-canary", "ingress", "Ingress web-shop-canary", "权重 0", "Rollout 控制器复制 Ingress shop 并加上 ingress-nginx 的金丝雀注解。权重决定请求转发到 web-canary 的概率。", [4, 112]),
+  resource("web-ar", "analysisrun", "AnalysisRun", "Running", "Rollout Controller 在分析阶段根据模板创建的一次分析任务。测量结果决定发布继续还是中止。", [28, -68]),
+  resource("web-canary-svc", "service", "Service web-canary", "金丝雀版", "新版本使用的 Service。Rollout Controller 调整它的选择器，让它选中金丝雀 ReplicaSet 的 Pod。", [36, 112]),
+  resource("shop-ing-canary", "ingress", "Ingress web-shop-canary", "权重 0", "Rollout Controller 复制 Ingress shop 并加上 ingress-nginx 的金丝雀注解。权重决定请求转发到 web-canary 的概率。", [4, 112]),
   resource("web-svc", "service", "Service web", "10.96.120.15:80", "Service 提供稳定的虚拟 IP 和 DNS 名称。相应的 EndpointSlice 记录后端 Pod 的地址和就绪状态。", [44, 56]),
-  resource("shop-ing", "ingress", "Ingress shop", "shop.example.com", "七层路由规则，把域名和路径映射到 Service。负载均衡器后面的 Ingress 控制器负责执行规则。", [44, 84]),
+  resource("shop-ing", "ingress", "Ingress shop", "shop.example.com", "七层路由规则，把域名和路径映射到 Service。负载均衡器后面的 Ingress Controller 负责执行规则。", [44, 84]),
   // everything else: a row behind node-2, one lesson at a time
-  resource("gpu-plugin-ds", "daemonset", "nvidia-device-plugin", "DaemonSet · gpu-operator", "只在带有 NVIDIA GPU 标签的节点上运行设备插件，每个符合条件的节点一个。", [28, -68]),
-  resource("falco-ds", "daemonset", "DaemonSet falco", "falco 命名空间", "在每个符合条件的节点上运行一个 Falco Pod，新节点加入后也会自动补建。", [28, -68]),
+  resource("gpu-plugin-ds", "daemonset", "nvidia-device-plugin", "DaemonSet · gpu-operator", "只在带有 NVIDIA GPU 标签的 Node 上运行设备插件，每个符合条件的 Node 一个。", [28, -68]),
+  resource("falco-ds", "daemonset", "DaemonSet falco", "falco Namespace", "在每个符合条件的 Node 上运行一个 Falco Pod，新 Node 加入后也会自动补建。", [28, -68]),
   resource("db-sts", "statefulset", "StatefulSet db", "3 个副本", "管理具有稳定身份的 Pod。db-0、db-1 和 db-2 依次启动，各自保留自己的存储卷。", [28, -68]),
-  resource("uploads-pvc", "pvc", "PVC uploads", "10Gi · fast-nvme", "持久卷申领（PersistentVolumeClaim），表示应用对存储的需求。制备器为它提供一个在 Pod 删除后仍可保留的卷。", [28, -68]),
-  resource("uploads-pv", "pv", "PV pvc-3f8a91c2…", "10 Gi · nvme", "驱动为这份申领制备的持久卷（PersistentVolume）。它对应一块真实磁盘，本例中一次只能挂接到一个节点。", [60, -68], [0, -52, "middle"]),
+  resource("uploads-pvc", "pvc", "PVC uploads", "10Gi · fast-nvme", "PVC（PersistentVolumeClaim）记录应用需要多大的卷、用哪种存储。这里 web 申请了 10 Gi，删除 Pod 后数据仍能保留。", [28, -68]),
+  resource("uploads-pv", "pv", "PV pvc-3f8a91c2…", "10 Gi · nvme", "PV（PersistentVolume）记录提供给应用的存储卷。这里对应一块真实磁盘，一次只能挂接到一个 Node。", [60, -68], [0, -52, "middle"]),
   resource("app-cm", "configmap", "ConfigMap app-config", "第 2 版", "ConfigMap 以键值对的形式保存配置。Pod 可以通过挂载文件或环境变量读取这些配置。", [28, -68]),
   resource("app-secret", "secret", "Secret api-key", "base64", "通过 API 保存敏感数据。本例中，Pod 通过挂载的文件或环境变量获取这些数据。", [60, -68], [0, -52, "middle"]),
-  resource("backup-cj", "cronjob", "CronJob backup", "0 2 * * *", "保存在 API 中的定时计划。每到一个计划执行时间，CronJob 控制器就会创建一个 Job。", [28, -68]),
+  resource("backup-cj", "cronjob", "CronJob backup", "0 2 * * *", "保存在 API 中的定时计划。每到一个计划执行时间，CronJob Controller 就会创建一个 Job。", [28, -68]),
   resource("backup-job", "job", "Job backup-28471", "已完成 1/1", "Job 负责运行 Pod，直到成功完成指定次数。遇到失败时，重试次数受 backoffLimit 限制。", [60, -68], [0, -52, "middle"]),
   resource("kyv-vpol", "policy", "disallow-latest-tag", "ValidatingPolicy", "验证策略，要求每个 Pod 以及能创建 Pod 的工作负载都满足指定表达式。", [28, -68]),
   resource("kyv-mpol", "policy", "default-seccomp", "MutatingPolicy", "变更策略，在准入过程中为 Pod 设置 seccomp 配置。", [60, -68], [0, -52, "middle"]),
-  resource("kyv-gpol", "policy", "default-deny", "GeneratingPolicy", "生成策略，在每个新建的命名空间里创建一个 NetworkPolicy。", [-4, -68], [0, -52, "middle"]),
+  resource("kyv-gpol", "policy", "default-deny", "GeneratingPolicy", "这条规则会在每个新建的 Namespace 里创建一个 NetworkPolicy。", [-4, -68], [0, -52, "middle"]),
   resource("sig-ivpol", "policy", "signed-images", "ImageValidatingPolicy", "镜像验证策略，规定哪些镜像必须签名、哪些签名可信。Kyverno 会检查每个 Pod 及能创建 Pod 的工作负载。", [28, -68]),
   resource("kyv-report", "policyreport", "PolicyReport tools", "检查结果", "记录某个对象当前是否符合各项策略。Kyverno 负责写入，你可以用 kubectl 查看。", [28, -100], [0, -52, "middle"]),
   resource("kyv-netpol", "networkpolicy", "NetworkPolicy", "team-a/default-deny", "Kyverno 自动创建的网络策略。在其他规则明确允许之前，阻止进入 team-a 中所有 Pod 的流量。", [-4, -100], [0, -52, "middle"]),
-  resource("node3-csr", "csr", "CSR csr-7bq4z", "node-3 的客户端证书", "证书签名请求，包含 kubelet 的公钥和希望使用的身份名称，等待控制器批准并签名。", [-4, -68], [0, -52, "middle"]),
-  resource("team-quota", "resourcequota", "ResourceQuota team-a", "Pod 0/5", "限制命名空间内的 CPU 请求总量、内存请求总量和 Pod 数量。每次创建 Pod 时都会检查。", [28, -68]),
+  resource("node3-csr", "csr", "CSR csr-7bq4z", "node-3 的客户端证书", "证书签名请求，包含 kubelet 的公钥和希望使用的身份名称，等待 Controller 批准并签名。", [-4, -68], [0, -52, "middle"]),
+  resource("team-quota", "resourcequota", "ResourceQuota team-a", "Pod 0/5", "限制 Namespace 内的 CPU 请求总量、内存请求总量和 Pod 数量。每次创建 Pod 时都会检查。", [28, -68]),
   resource("team-limits", "limitrange", "LimitRange defaults", "100m / 128Mi", "创建 Pod 时，为没有自行指定资源请求量和限制的容器填入默认值。", [-4, -68], [0, -52, "middle"]),
   resource("nightly-job", "job", "Job nightly-report", "由 CronJob 创建", "CronJob 在某个计划执行时刻根据模板创建的 Job。名称末尾的数字是这一时刻距 Unix 纪元的分钟数。", [28, -100]),
   // a namespace being deleted, and the custom resource that holds it up
-  resource("ns-preview", "namespace", "Namespace preview-42", "Terminating", "命名空间内的每个对象都带有这个命名空间的名称。删除命名空间会先清理其中的所有对象，清理完成前一直显示 Terminating。", [28, -100], [0, -52, "middle"]),
-  resource("preview-db", "database", "Database preview-db", "db.example.com/v1", "Operator 监听的自定义资源，代表集群外服务器上的一个真实数据库。终结器让对象保留到 Operator 删完对应数据库之后。", [60, -68], [0, -52, "middle"]),
+  resource("ns-preview", "namespace", "Namespace preview-42", "Terminating", "这个 Namespace 里有一组预览环境的资源。删除它时，Namespace Controller 先清理里面的资源。在清理完成前，它会一直显示 Terminating。", [28, -100], [0, -52, "middle"]),
+  resource("preview-db", "database", "Database preview-db", "db.example.com/v1", "Operator 监听的自定义资源，代表集群外服务器上的一个真实数据库。finalizer 让对象保留到 Operator 删完对应数据库之后。", [60, -68], [0, -52, "middle"]),
   // cert-manager's chain: the issuer on the left, then two rows behind node-2, the Certificate and its Secret in front
   resource("cm-issuer", "issuer", "ClusterIssuer letsencrypt-prod", "ACME · HTTP-01", "说明证书从哪里签发、使用哪个 ACME 账号，以及如何证明域名控制权。本例使用 Let's Encrypt 正式环境，通过 ingress-nginx 提供应答文件。", [-66, -12]),
   resource("cm-cert", "certificate", "Certificate tls-shop", "shop.example.com", "描述所需的证书，指定域名、签发者、保存证书的 Secret 和续期时间。本例由 cert-manager 根据 Ingress 创建。", [-4, -68]),
@@ -878,8 +878,8 @@ const RESOURCES: Actor[] = [
   resource("web-sm", "servicemonitor", "ServiceMonitor web", "端口 metrics · 30 秒", "Prometheus Operator 的自定义资源，指定抓取哪些 Service 的端点、使用哪个端口和路径、多久抓取一次。Operator 据此生成抓取任务。", [28, -68]),
   resource("web-rule", "prometheusrule", "PrometheusRule web", "1 条告警", "Prometheus Operator 用来保存告警规则的自定义资源。规则里的 PromQL 表达式持续满足条件达到指定时长后，就会触发告警。", [-4, -68], [0, -52, "middle"]),
   resource("prom-config", "secret", "Secret prometheus-k8s", "prometheus.yaml.gz", "Operator 生成的 Prometheus 配置，以 gzip 格式压缩保存。Prometheus Pod 会挂载它，无需手动编辑。", [60, -100], [0, -52, "middle"]),
-  resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "Helm 在发布实例的命名空间里用 Secret 保存一次修订的 Chart、配置值和渲染后的清单。helm list、升级和回滚都会读取它。", [-4, -100], [0, -52, "middle"]),
-  resource("search-pod", "pod", "Pod search", "Pending", "尚未分配节点的 Pod。调度器选定节点之前，它只存在于 API 记录中。", [28, -68]),
+  resource("helm-release", "secret", "sh.helm.release.v1.web.v1", "helm.sh/release.v1", "Helm 在发布实例的 Namespace 里用 Secret 保存一次修订的 Chart、配置值和渲染后的清单。helm list、升级和回滚都会读取它。", [-4, -100], [0, -52, "middle"]),
+  resource("search-pod", "pod", "Pod search", "Pending", "尚未分配 Node 的 Pod。Scheduler 选定 Node 之前，它只存在于 API 记录中。", [28, -68]),
 ]
 
 const byId = new Map([...ACTORS, ...RESOURCES].map((a) => [a.id, a]))
@@ -1096,8 +1096,8 @@ export const FLOORS: Record<Level, { x0: number; x1: number; y0: number; y1: num
   node1: { x0: -70, x1: 66, y0: -58, y1: 60, text: "node-1 · 10.0.1.11", at: [8, 57] },
   node2: { x0: -70, x1: 66, y0: -58, y1: 60, text: "node-2 · 10.0.1.12", at: [8, 57] },
   pod: { x0: -14, x1: 54, y0: -34, y1: 38, text: "网络命名空间\npause 与 web 共享", at: [-11, -30.8] },
-  mesh: { x0: -80, x1: 80, y0: -68, y1: 70, text: "服务网格 · default 命名空间", at: [-22, 66.6] },
-  ambient: { x0: -78, x1: 78, y0: -58, y1: 46, text: "服务网格 · default 命名空间", at: [-74, 42.6] },
+  mesh: { x0: -80, x1: 80, y0: -68, y1: 70, text: "服务网格 · default Namespace", at: [-22, 66.6] },
+  ambient: { x0: -78, x1: 78, y0: -58, y1: 46, text: "服务网格 · default Namespace", at: [-74, 42.6] },
   admission: { x0: -84, x1: 106, y0: -55, y1: 44, text: "集群", at: [84, 40.6] },
   falco: { x0: -110, x1: 66, y0: -52, y1: 66, text: "node-2 · 10.0.1.12", at: [18, 62.6] },
   gpu: { x0: -70, x1: 76, y0: -58, y1: 68, text: "node-2 · 10.0.1.12", at: [36, 64.6] },
@@ -1133,17 +1133,17 @@ export const GROUPS: Group[] = [
   },
   {
     id: "gp.hw", level: "gpu", name: "内核与硬件",
-    about: "node-2 内核中的驱动和它管理的显卡。节点上的所有容器都共用这个内核，所以只需在节点上安装一次驱动。",
+    about: "node-2 内核中的驱动和它管理的显卡。Node 上的所有容器都共用这个内核，所以只需在 Node 上安装一次驱动。",
     members: ["gp.driver", "gp.gpu"],
     hub: "gp.driver",
     floor: { x0: -48, x1: 36, y0: 26, y1: 60, text: "内核与硬件", at: [-12, 57.6] },
   },
   {
-    id: "cp", level: "cluster", name: "控制平面",
-    about: "由 API 服务器、etcd、调度器和控制器管理器组成。控制平面决定运行哪些工作负载、放在哪些节点，工作节点负责实际运行。",
+    id: "cp", level: "cluster", name: "Control Plane",
+    about: "这里是集群的控制平面。API Server 和 etcd 负责记录集群状态，Controller Manager 里的各个 Controller 按需创建或更新对象，Scheduler 决定每个 Pod 去哪个 Node。",
     members: ["sched", "kcm", "etcd", "api"],
     hub: "api",
-    floor: { x0: -45, x1: 17, y0: -37, y1: 22, text: "控制平面", at: [-43, 19.6] },
+    floor: { x0: -45, x1: 17, y0: -37, y1: 22, text: "Control Plane", at: [-43, 19.6] },
   },
   {
     id: "m.webpod", level: "mesh", name: "web Pod",
@@ -1161,31 +1161,31 @@ export const GROUPS: Group[] = [
   },
   {
     id: "a.node1", level: "ambient", name: "node-1",
-    about: "这个工作节点运行一个 ztunnel，由节点上的所有 Pod 共用。",
+    about: "这个 Worker Node 运行一个 ztunnel，由 Node 上的所有 Pod 共用。",
     members: ["a.cni", "a.web", "a.zt1"],
     hub: "a.zt1",
     floor: { x0: -70, x1: -8, y0: -34, y1: 34, text: "node-1 · 10.0.1.11", at: [-51, -30] },
   },
   {
     id: "a.node2", level: "ambient", name: "node-2",
-    about: "另一个工作节点，运行自己的 ztunnel。",
+    about: "另一个 Worker Node，运行自己的 ztunnel。",
     members: ["a.zt2", "a.api"],
     hub: "a.zt2",
     floor: { x0: 8, x1: 70, y0: -34, y1: 34, text: "node-2 · 10.0.1.12", at: [27, -30] },
   },
   {
-    id: "g.apiserver", level: "admission", name: "API 服务器",
+    id: "g.apiserver", level: "admission", name: "API Server",
     about: "每次写入都按图中顺序经过这些检查。任何一环拒绝，请求都会结束，对象也不会保存。",
     members: ["g.authn", "g.authz", "g.mutate", "g.schema", "g.validate"],
     hub: "g.authn",
-    floor: { x0: -75, x1: 70, y0: -4, y1: 36, text: "API 服务器", at: [-54, 0.5] },
+    floor: { x0: -75, x1: 70, y0: -4, y1: 36, text: "API Server", at: [-54, 0.5] },
   },
   {
     id: "g.kyv", level: "admission", name: "Kyverno",
-    about: "Kyverno 运行在 kyverno 命名空间的普通 Pod 中。API 服务器通过 Service 访问它们。",
+    about: "Kyverno 运行在 kyverno Namespace 的普通 Pod 中。API Server 通过 Service 访问它们。",
     members: ["g.kyverno", "g.engine"],
     hub: "g.kyverno",
-    floor: { x0: 2, x1: 68, y0: -47, y1: -14, text: "kyverno 命名空间", at: [26, -16.5] },
+    floor: { x0: 2, x1: 68, y0: -47, y1: -14, text: "kyverno Namespace", at: [26, -16.5] },
   },
   {
     id: "f.kernel", level: "falco", name: "内核",
@@ -1196,24 +1196,24 @@ export const GROUPS: Group[] = [
   },
   {
     id: "f.falco", level: "falco", name: "Falco Pod",
-    about: "每个节点一个特权 Pod。它和被监控的 Pod 并排运行，无需向那些 Pod 内添加组件。",
+    about: "每个 Node 一个特权 Pod。它和被监控的 Pod 并排运行，无需向那些 Pod 内添加组件。",
     members: ["f.libs", "f.meta", "f.rules", "f.out"],
     hub: "f.libs",
     floor: { x0: -14, x1: 58, y0: -44, y1: 22, text: "Pod falco-x9k2v", at: [22, 19.6] },
   },
   {
     id: "v.pod", level: "vault", name: "Pod web-…-x2kqp",
-    about: "这个 Pod 有三个容器。初始化容器先运行并退出，然后应用和边车一起运行，共用一个内存卷。Vault 的令牌文件单独存放，只有两个代理容器能读取各自的令牌。",
+    about: "这个 Pod 有三个容器。Init Container 先运行并退出，然后应用和 Sidecar 一起运行，共用一个内存卷。Vault 的令牌文件单独存放，只有两个代理容器能读取各自的令牌。",
     members: ["v.token", "v.init", "v.web", "v.file", "v.side"],
     hub: "v.web",
     floor: { x0: -88, x1: 38, y0: -58, y1: 14, text: "Pod web-…-x2kqp", at: [-86, 11.6] },
   },
   {
-    id: "ac.ns", level: "argocd", name: "argocd 命名空间",
+    id: "ac.ns", level: "argocd", name: "argocd Namespace",
     about: "node-1 上运行 Argo CD 的几个 Pod。它们和其他 Pod 一样使用 ServiceAccount，通过 Kubernetes API 操作集群。",
     members: ["ac.ctrl", "ac.repo", "ac.server"],
     hub: "ac.server",
-    floor: { x0: -62, x1: 26, y0: -58, y1: 22, text: "argocd 命名空间", at: [-60, 19.6] },
+    floor: { x0: -62, x1: 26, y0: -58, y1: 22, text: "argocd Namespace", at: [-60, 19.6] },
   },
 ]
 
@@ -1419,9 +1419,9 @@ export const LEVEL_NAME: Record<Level, string> = {
   node1: "node-1",
   node2: "node-2",
   pod: "Pod web-…-x2kqp",
-  mesh: "服务网格 · 边车模式",
+  mesh: "服务网格 · Sidecar 模式",
   ambient: "服务网格 · Ambient 模式",
-  admission: "API 服务器内部",
+  admission: "API Server 内部",
   falco: "node-2 上的 Falco",
   gpu: "node-2 上的 GPU",
   vault: "Pod web-…-x2kqp 中的 Vault 代理",

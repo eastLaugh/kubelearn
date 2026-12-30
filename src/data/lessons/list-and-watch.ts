@@ -9,7 +9,7 @@ const POD = "web-…-x2kqp"
 export const listAndWatch: Lesson = {
   id: "list-and-watch",
   lang: "zh-CN",
-  title: "列出与监听资源",
+  title: "List 和 Watch",
   subtitle: "各组件如何保持同步",
   category: "control",
   seo: {
@@ -34,7 +34,7 @@ export const listAndWatch: Lesson = {
     {
       title: "第一次 LIST",
       subtitle: "先拿到当前状态",
-      body: `node-2 上的 kubelet 刚重启，本地还没有资源信息。它发出一个请求，列出所有分配给 node-2 的 Pod。API 服务器返回完整列表，还多给了一个字段 resourceVersion，值为 48211，表示这份快照对应的 etcd 修订版本。拿到它，kubelet 就知道自己已经掌握了截至这个版本的状态，接下来可以从这里继续监听。`,
+      body: `node-2 上的 kubelet 刚重启，本地还没有资源信息。它发出一个请求，列出所有分配给 node-2 的 Pod。API Server 返回完整列表，还多给了一个字段 resourceVersion，值为 48211，表示这份快照对应的 etcd 修订版本。拿到它，kubelet 就知道自己已经掌握了截至这个版本的状态，接下来可以从这里继续监听。`,
       facts: [
         ["请求", "GET /api/v1/pods?fieldSelector=spec.nodeName=node-2"],
         ["条目数", "3 个（2 个 web，1 个工具 Pod）"],
@@ -45,9 +45,9 @@ export const listAndWatch: Lesson = {
       events: [
         ev({
           id: "lw1", at: 0, src: KUBELET, dst: API, layer: "api", size: "0.3 KB", title: "列出本机 Pod", path: ["n2.kubelet", "n2.api"],
-          says: "重启后的 kubelet 用一次请求获取本节点的所有 Pod。",
+          says: "重启后的 kubelet 用一次请求获取本机的所有 Pod。",
           info: "GET /api/v1/pods?fieldSelector=spec.nodeName=node-2",
-          decoded: [sec("HTTP/2 请求", [["请求方法", "GET"], ["fieldSelector", "spec.nodeName=node-2"], ["原因", "kubelet 只会看到分配给本节点的 Pod"]])],
+          decoded: [sec("HTTP/2 请求", [["请求方法", "GET"], ["fieldSelector", "spec.nodeName=node-2"], ["原因", "kubelet 只会看到分配给本机的 Pod"]])],
         }),
         ev({
           id: "lw2", at: 120, src: API, dst: KUBELET, layer: "api", size: "9.6 KB", title: "快照和版本 48211", path: ["n2.api", "n2.kubelet"],
@@ -61,7 +61,7 @@ export const listAndWatch: Lesson = {
     {
       title: "开启 WATCH",
       subtitle: "保持一条长期连接",
-      body: "拿到快照还不够，kubelet 还要及时知道后续变化。它马上带着 watch=true 和 resourceVersion=48211 再发一次请求，要求从 48211 之后开始接收变更。API 服务器保持 HTTP/2 数据流打开，逐条推送 ADDED、MODIFIED、DELETED 等事件。各组件可以按资源类型保持这样的监听流，无需反复轮询。",
+      body: "拿到快照还不够，kubelet 还要及时知道后续变化。它马上带着 watch=true 和 resourceVersion=48211 再发一次请求，要求从 48211 之后开始接收变更。API Server 保持 HTTP/2 数据流打开，逐条推送 ADDED、MODIFIED、DELETED 等事件。各组件可以按资源类型保持这样的监听流，无需反复轮询。",
       facts: [
         ["请求", "GET …?watch=true&resourceVersion=48211"],
         ["事件类型", "ADDED · MODIFIED · DELETED · BOOKMARK"],
@@ -87,11 +87,11 @@ export const listAndWatch: Lesson = {
     {
       title: "一次写入，多处推送",
       subtitle: "事件如何分发",
-      body: `现在你修改集群里的一个 Deployment。变更写入 etcd 后，API 服务器通过自己对 etcd 的监听收到通知，再查找所有匹配的监听者并推送事件。Deployment 控制器先收到更新。随后产生的 Pod、调度绑定和端点变更，又分别通知调度器、相应节点的 kubelet 和各节点上的 kube-proxy。一次变更可以有多个接收者，后续变更也沿用同样的分发方式。`,
+      body: `现在你修改集群里的一个 Deployment。变更写入 etcd 后，API Server 通过自己对 etcd 的监听收到通知，再查找所有匹配的监听者并推送事件。Deployment Controller 先收到更新。随后产生的 Pod、调度绑定和端点变更，又分别通知 Scheduler、相应 Node 的 kubelet 和各 Node 上的 kube-proxy。一次变更可以有多个接收者，后续变更也沿用同样的分发方式。`,
       facts: [
         ["写入", "1 次（你提交的补丁）"],
         ["etcd 修订号", "48211 → 48212"],
-        ["接收者", "控制器、调度器、kubelet、kube-proxy 等"],
+        ["接收者", "Controller、Scheduler、kubelet、kube-proxy 等"],
         ["延迟", "约 5 ms 送达各匹配的监听者"],
       ],
       view: "cluster",
@@ -105,21 +105,21 @@ export const listAndWatch: Lesson = {
         }),
         ev({
           id: "lw6", at: 805, src: API, dst: "etcd", layer: "state", size: "0.4 KB", title: "监听 etcd", path: ["api", "etcd"],
-          says: "API 服务器一直在监听 etcd，现在它收到了刚才那次写入产生的事件。",
+          says: "API Server 一直在监听 etcd，现在它收到了刚才那次写入产生的事件。",
           info: "WatchResponse revision 48212",
-          decoded: [sec("服务端内部", [["etcd 监听", "API 服务器对 /registry/… 保持监听"], ["分发", "异步分发，按修订号排序"]])],
+          decoded: [sec("服务端内部", [["etcd 监听", "API Server 对 /registry/… 保持监听"], ["分发", "异步分发，按修订号排序"]])],
         }),
         ev({
-          id: "lw7", at: 810, src: API, dst: "deployment ctrl", layer: "control", size: "1.3 KB", title: "推送 1 · 控制器", path: ["api", "kcm"],
-          says: "Deployment 控制器收到 MODIFIED 事件。",
+          id: "lw7", at: 810, src: API, dst: "deployment ctrl", layer: "control", size: "1.3 KB", title: "推送 1 · Controller", path: ["api", "kcm"],
+          says: "Deployment Controller 收到 MODIFIED 事件。",
           info: "WATCH MODIFIED Deployment web (rv 48212)",
-          decoded: [sec("分发事件 · 第 1 路，共 3 路", [["Deployment 控制器", "MODIFIED Deployment web", true], ["匹配结果", "它对 deployments 的监听"]])],
+          decoded: [sec("分发事件 · 第 1 路，共 3 路", [["Deployment Controller", "MODIFIED Deployment web", true], ["匹配结果", "它对 deployments 的监听"]])],
         }),
         ev({
           id: "lw8", at: 812, src: API, dst: KUBELET, layer: "control", size: "2.4 KB", title: "推送 2 · kubelet", path: ["api", "node2"],
           says: "示例中几秒后，新 Pod 的绑定结果沿原有的 Pod 监听流到达 node-2 的 kubelet。",
           info: "WATCH MODIFIED Pod web-…-t9c3k (nodeName node-2)",
-          decoded: [sec("分发事件 · 第 2 路，共 3 路", [["对应的 watch", "pods，字段选择器 nodeName=node-2"], ["事件", "MODIFIED（调度器已设置 nodeName）"]])],
+          decoded: [sec("分发事件 · 第 2 路，共 3 路", [["对应的 watch", "pods，字段选择器 nodeName=node-2"], ["事件", "MODIFIED（Scheduler 已设置 nodeName）"]])],
         }),
         ev({
           id: "lw9", at: 814, src: API, dst: PROXY, layer: "control", size: "0.8 KB", title: "推送 3 · kube-proxy", path: ["api", "node1"],
@@ -132,10 +132,10 @@ export const listAndWatch: Lesson = {
     {
       title: "Informer",
       subtitle: "客户端如何处理事件",
-      body: `大多数 Kubernetes 组件无需自己编写底层的监听循环，可以复用 client-go 的 Informer。Reflector 负责维护监听流，事件先进入增量队列，Store 在内存中保存每个对象的最新版本，每次变更还会触发对应的回调函数。控制器可以直接查询这份缓存。想知道当前有哪些 Pod，随时都能在本地得到答案，无需再向 API 服务器发请求。`,
+      body: `大多数 Kubernetes 组件无需自己编写底层的监听循环，可以复用 client-go 的 Informer。Reflector 负责维护监听流，事件先进入增量队列，Store 在内存中保存每个对象的最新版本，每次变更还会触发对应的回调函数。Controller 可以直接查询这份缓存。想知道当前有哪些 Pod，随时都能在本地得到答案，无需再向 API Server 发请求。`,
       facts: [
         ["Reflector", "维护监听流"],
-        ["Store", "本地缓存 · 按命名空间和名称索引"],
+        ["Store", "本地缓存 · 按 Namespace 和名称索引"],
         ["回调函数", "OnAdd / OnUpdate / OnDelete"],
         ["读取来源", "直接查本地缓存"],
       ],
@@ -147,14 +147,14 @@ export const listAndWatch: Lesson = {
           says: "每个推送来的事件都会更新本地缓存，并触发相应的处理函数。",
           info: "反射器 → 增量队列 → 本地存储 → 事件处理函数",
           decoded: [sec("Informer", [["反射器（Reflector）", "watch 事件流 → 增量队列"], ["本地存储", "新增或更新 Pod web-…-t9c3k", true], ["事件处理函数", "OnUpdate → syncPod()"], ["kubelet 的响应", "创建容器（前面的课程讲过）"]])],
-          note: "缓存采用最终一致性，刚写入的内容可能过几毫秒才能读到。控制器的调谐循环会反复检查，因此能容忍这种短暂的延迟。",
+          note: "缓存采用最终一致性，刚写入的内容可能过几毫秒才能读到。Controller 会反复检查当前状态，因此能容忍这种短暂的延迟。",
         }),
       ],
     },
     {
       title: "落后太多怎么办",
       subtitle: "410 和书签事件",
-      body: "服务器保留的变更历史有限。如果监听者处理太慢，或者断线后带着过旧的 resourceVersion 重连，API 服务器可能已经无法补发缺失的记录，这时就会返回 410 Gone。客户端需要重新执行 LIST 获取完整快照，再从新版本开始监听。BOOKMARK 书签事件可以减少这种情况。即使匹配的资源长时间没变化，服务器也可以只发送当前进度，让客户端更新手里的版本。",
+      body: "服务器保留的变更历史有限。如果监听者处理太慢，或者断线后带着过旧的 resourceVersion 重连，API Server 可能已经无法补发缺失的记录，这时就会返回 410 Gone。客户端需要重新执行 LIST 获取完整快照，再从新版本开始监听。BOOKMARK 书签事件可以减少这种情况。即使匹配的资源长时间没变化，服务器也可以只发送当前进度，让客户端更新手里的版本。",
       facts: [
         ["失败原因", "410 Gone · 旧的历史记录已被压缩清理"],
         ["恢复办法", "重新 LIST，再开始 WATCH"],
@@ -187,11 +187,11 @@ export const listAndWatch: Lesson = {
   ],
   summary: {
     title: "由服务器推送变化",
-    body: "用一次 LIST 获取已有状态，用一条 watch 数据流接收后续变化，再通过本地缓存供组件查询。API 服务器连接着 etcd 的修订历史和大量监听流，把每次写入产生的事件推送给匹配的监听者。集群安静时，这些连接上传输的往往只有书签和心跳。",
+    body: "用一次 LIST 获取已有状态，用一条 watch 数据流接收后续变化，再通过本地缓存供组件查询。API Server 连接着 etcd 的修订历史和大量监听流，把每次写入产生的事件推送给匹配的监听者。集群安静时，这些连接上传输的往往只有书签和心跳。",
     facts: [
-      ["适用组件", "kubelet、控制器和 kube-proxy 都使用这套机制"],
+      ["适用组件", "kubelet、Controller 和 kube-proxy 都使用这套机制"],
       ["一致性", "最终一致 · 可能滞后几毫秒"],
-      ["下一课", "调度器如何选择节点"],
+      ["下一课", "Scheduler 如何选择 Node"],
     ],
   },
 }

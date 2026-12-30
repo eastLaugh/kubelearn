@@ -18,8 +18,34 @@ import { Link } from "./Link"
 
 interface Match {
   lesson: Lesson
-  /** steps whose title matches the search, as [index, title] */
+  /** steps whose title or subtitle matches the search, as [index, title] */
   steps: [number, string][]
+}
+
+// Keep the former Chinese terms searchable alongside the names used in Kubernetes.
+const aliases: Record<string, string> = {
+  "api server": "api 服务器 kube-apiserver",
+  "control plane": "控制平面",
+  "controller manager": "控制器管理器 kube-controller-manager",
+  controller: "控制器",
+  scheduler: "调度器 kube-scheduler",
+  node: "节点",
+  namespace: "命名空间",
+  finalizer: "终结器",
+  reconcile: "调谐 reconciliation",
+  serviceaccount: "服务账号",
+  networkpolicy: "网络策略",
+  pvc: "持久卷申领 persistentvolumeclaim",
+  "headless service": "无头服务",
+  "init container": "初始化容器",
+  sidecar: "边车容器",
+  "list 和 watch": "列出与监听资源",
+}
+
+function searchable(text: string) {
+  const lower = text.toLowerCase()
+  const extra = Object.keys(aliases).filter((name) => lower.includes(name)).map((name) => aliases[name])
+  return [lower, ...extra].join(" ")
 }
 
 const terms = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -29,10 +55,11 @@ function search(query: string): Match[] {
   const words = terms(query)
   return LESSONS.flatMap((lesson) => {
     const titles = lesson.steps.map((step) => sentence(step.title))
-    const text = [lesson.title, lesson.subtitle, lesson.id, lesson.lang === "zh-CN" ? "中文" : "英文", lesson.category, CATEGORY_NAME[lesson.category], ...titles].join(" ").toLowerCase()
-    if (!hasAll(text, words)) return []
+    const stepText = titles.map((title, i) => searchable(`${title} ${lesson.steps[i].subtitle}`))
+    const text = searchable([lesson.title, lesson.subtitle, lesson.id, lesson.lang === "zh-CN" ? "中文" : "英文", lesson.category, CATEGORY_NAME[lesson.category]].join(" "))
+    if (!hasAll([text, ...stepText].join(" "), words)) return []
     const steps = words.length
-      ? titles.flatMap((title, i): [number, string][] => (hasAll(title.toLowerCase(), words) ? [[i, title]] : []))
+      ? titles.flatMap((title, i): [number, string][] => (hasAll(stepText[i], words) ? [[i, title]] : []))
       : []
     return [{ lesson, steps }]
   })

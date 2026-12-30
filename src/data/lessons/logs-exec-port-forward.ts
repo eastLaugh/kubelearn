@@ -18,7 +18,7 @@ export const logsExecPortForward: Lesson = {
   category: "node",
   seo: {
     title: "kubectl logs、exec 和 port-forward 如何工作",
-    description: "跟随三个 kubectl 命令从 API 服务器到 kubelet，看看日志文件存在哪里、容器运行时怎样传输数据，以及 WebSocket 的作用。",
+    description: "跟随三个 kubectl 命令从 API Server 到 kubelet，看看日志文件存在哪里、容器运行时怎样传输数据，以及 WebSocket 的作用。",
   },
   actors: ["you", "cp", "node1", "node2"],
   opens: { node2: "streams" },
@@ -32,19 +32,19 @@ export const logsExecPortForward: Lesson = {
     web: "web Pod", sh: "web Pod", "curl": "you",
   },
   overview: {
-    body: "用 kubectl logs、kubectl exec 和 kubectl port-forward 时，感觉像是直接连进了容器。其实你的电脑连 node-2 都访问不到。三个命令都会先向 API 服务器发请求。API 服务器检查权限，再自己连接 Pod 所在节点的 kubelet。从这里开始，日志由 kubelet 从节点磁盘读取，exec 和 port-forward 则通过容器运行时建立数据流，通往 Pod 内部。我们用三个命令访问 node-2 上的同一个 Pod web-…-x2kqp，看看各自的开销和限制。",
+    body: "用 kubectl logs、kubectl exec 和 kubectl port-forward 时，感觉像是直接连进了容器。其实你的电脑连 node-2 都访问不到。三个命令都会先向 API Server 发请求。API Server 检查权限，再自己连接 Pod 所在 Node 的 kubelet。从这里开始，日志由 kubelet 从 Node 磁盘读取，exec 和 port-forward 则通过容器运行时建立数据流，通往 Pod 内部。我们用三个命令访问 node-2 上的同一个 Pod web-…-x2kqp，看看各自的开销和限制。",
     facts: [
-      ["kubectl 唯一连接的地址", "10.0.0.10:6443 · API 服务器"],
-      ["API 服务器连接", `${KUBELET_URL} · kubelet`],
+      ["kubectl 唯一连接的地址", "10.0.0.10:6443 · API Server"],
+      ["API Server 连接", `${KUBELET_URL} · kubelet`],
       ["日志", "node-2 上的文件 · kubelet 读取"],
-      ["exec 和端口转发", "通过 WebSocket 到 API 服务器，再转到 containerd"],
+      ["exec 和端口转发", "通过 WebSocket 到 API Server，再转到 containerd"],
     ],
   },
   steps: [
     {
       title: "同一个入口",
-      subtitle: "kubectl 只需要知道 API 服务器",
-      body: "kubectl logs web-…-x2kqp 对 Pod 的 log 子资源发起 GET 请求。API 服务器先认证你的身份，再检查 RBAC 权限。读取日志需要对 pods/log 拥有 get 权限，能读取 Pod 的角色并不自动拥有这项权限。接下来 API 服务器从 Pod 的 spec.nodeName 查到 node-2，找到节点地址，带上自己的客户端证书连接 kubelet 的 HTTPS 端口 10250。kubelet 验证证书，再询问 API 服务器证书持有者能否使用节点 API。之后 API 服务器只负责转发数据。你的电脑始终没有直接连接 node-2。",
+      subtitle: "kubectl 只需要知道 API Server",
+      body: "kubectl logs web-…-x2kqp 对 Pod 的 log 子资源发起 GET 请求。API Server 先认证你的身份，再检查 RBAC 权限。读取日志需要对 pods/log 拥有 get 权限，能读取 Pod 的角色并不自动拥有这项权限。接下来 API Server 从 Pod 的 spec.nodeName 查到 node-2，找到 Node 地址，带上自己的客户端证书连接 kubelet 的 HTTPS 端口 10250。kubelet 验证证书，再询问 API Server 证书持有者能否使用 Node API。之后 API Server 只负责转发数据。你的电脑始终没有直接连接 node-2。",
       facts: [
         ["请求", `GET /api/v1/namespaces/default/pods/${POD}/log`],
         ["RBAC 权限", "对 pods/log 执行 get"],
@@ -56,7 +56,7 @@ export const logsExecPortForward: Lesson = {
       events: [
         ev({
           id: "ks1", at: 0, src: "kubectl", dst: API, layer: "api", size: "0.3 KB", title: "kubectl logs", path: ["you", "api"],
-          says: "你要查看 web 容器的日志。kubectl 向 API 服务器发送一个 GET 请求。",
+          says: "你要查看 web 容器的日志。kubectl 向 API Server 发送一个 GET 请求。",
           info: `kubectl logs ${POD} --tail=20 -f  →  GET …/pods/${POD}/log?container=web&follow=true&tailLines=20`,
           decoded: [
             sec("HTTP/2 请求", [["路径", `/api/v1/namespaces/default/pods/${POD}/log`], ["查询", "container=web · follow=true · tailLines=20", true]]),
@@ -65,15 +65,15 @@ export const logsExecPortForward: Lesson = {
           note: "读取 Pod 和读取它的日志是两项独立权限。应用打印的内容都可能出现在日志里，包括令牌。因此许多团队会授予 pods 的读取权限，同时单独控制 pods/log。",
         }),
         ev({
-          id: "ks2", at: 3, src: API, dst: KUBELET, layer: "api", size: "0.4 KB", title: "API 服务器连接 kubelet", path: ["api", "node2"],
-          says: "API 服务器找到 Pod 所在的节点，连接该节点 kubelet 的 10250 端口。",
+          id: "ks2", at: 3, src: API, dst: KUBELET, layer: "api", size: "0.4 KB", title: "API Server 连接 kubelet", path: ["api", "node2"],
+          says: "API Server 找到 Pod 所在的 Node，连接该 Node kubelet 的 10250 端口。",
           info: `GET ${KUBELET_URL}/containerLogs/default/${POD}/web?follow=true&tailLines=20`,
           frame: [layer("IPv4", "10.0.0.10 → 10.0.1.12", 20), layer("TCP", "51834 → 10250", 20), layer("TLS", "客户端证书 kube-apiserver-kubelet-client", 120), layer("HTTP/1.1", "GET /containerLogs/…", 180)],
           decoded: [
-            sec("所在位置", [["Pod 的 spec.nodeName", "node-2"], ["节点地址", "InternalIP 10.0.1.12 · kubelet 端口 10250"]]),
+            sec("所在位置", [["Pod 的 spec.nodeName", "node-2"], ["Node 地址", "InternalIP 10.0.1.12 · kubelet 端口 10250"]]),
             sec("kubelet 检查调用方", [["身份认证", "客户端证书 · CN kube-apiserver-kubelet-client", true], ["鉴权", "通过 SubjectAccessReview 检查该用户能否对 node-2 执行 get nodes/proxy · 允许"]]),
           ],
-          note: "能访问 10250 端口并获得 kubelet 相应授权的用户，可能读取这个节点上所有 Pod 的日志，甚至在容器里执行命令。因此这里关闭了匿名访问，授予 nodes/proxy 权限时也要格外谨慎。",
+          note: "能访问 10250 端口并获得 kubelet 相应授权的用户，可能读取这个 Node 上所有 Pod 的日志，甚至在容器里执行命令。因此这里关闭了匿名访问，授予 nodes/proxy 权限时也要格外谨慎。",
         }),
       ],
     },
@@ -95,7 +95,7 @@ export const logsExecPortForward: Lesson = {
           says: "应用往 stdout 写了一行。containerd 从管道读出这行，追加到容器日志文件。",
           info: `write(1, "GET /api/orders 200 12ms\\n")  →  ${LOGDIR}/0.log`,
           decoded: [sec("0.log 中的一行", [["时间戳", "2026-12-05T10:00:01.482913077Z"], ["数据流", "stdout"], ["标记", "F · 完整的一行。P 表示长行的一部分"], ["文本", "GET /api/orders 200 12ms", true]])],
-          note: "应用只需向 stdout 和 stderr 写入内容，节点会处理剩下的事。Fluent Bit 等日志采集器也是在各节点读取这些文件。",
+          note: "应用只需向 stdout 和 stderr 写入内容，Node 会处理剩下的事。Fluent Bit 等日志采集器也是在各 Node 读取这些文件。",
         }),
         ev({
           id: "ks4", at: 5, src: KUBELET, dst: "0.log", layer: "node", size: "2.1 KB", title: "kubelet 读取日志", path: ["sx.kubelet", "sx.logs"],
@@ -108,27 +108,27 @@ export const logsExecPortForward: Lesson = {
         }),
         ev({
           id: "ks5", at: 8, src: KUBELET, dst: API, layer: "api", size: "2.0 KB", title: "沿原路返回", path: ["sx.kubelet", "sx.api"],
-          says: "日志行回到 API 服务器，再转发给 kubectl。之后连接仍保持打开。",
+          says: "日志行回到 API Server，再转发给 kubectl。之后连接仍保持打开。",
           info: "200 OK · Transfer-Encoding: chunked",
-          decoded: [sec("持续跟踪", [["kubelet", "监听文件中新追加的行"], ["每个新行", "再发一段数据，经 API 服务器到达你的终端", true], ["日志轮转时", "kubelet 会转而读取新文件"]])],
+          decoded: [sec("持续跟踪", [["kubelet", "监听文件中新追加的行"], ["每个新行", "再发一段数据，经 API Server 到达你的终端", true], ["日志轮转时", "kubelet 会转而读取新文件"]])],
         }),
         ev({
           id: "ks6", at: 4 * S, src: "web", dst: "0.log", layer: "node", size: "0.1 KB", title: "新增一行", path: ["sx.web", "sx.logs"],
           says: "四秒后，应用又记录了一次请求。新日志很快就出现在你的终端里。",
           info: "GET /api/cart 200 9ms",
-          decoded: [sec("一行日志的路径", [["应用 → 管道 → containerd → 文件", "在 node-2 上"], ["文件 → kubelet → API 服务器 → kubectl", "经由两条已经建立的连接", true]])],
-          note: "节点丢失，这些文件也会一起丢失，kubectl logs 就无从读取。需要长期保存的日志应该采集到节点外的存储系统。",
+          decoded: [sec("一行日志的路径", [["应用 → 管道 → containerd → 文件", "在 node-2 上"], ["文件 → kubelet → API Server → kubectl", "经由两条已经建立的连接", true]])],
+          note: "Node 丢失，这些文件也会一起丢失，kubectl logs 就无从读取。需要长期保存的日志应该采集到 Node 外的存储系统。",
         }),
       ],
     },
     {
       title: "执行命令 exec",
       subtitle: "升级为双向数据流",
-      body: "kubectl exec -it web-…-x2kqp -- sh 需要一条能同时传入按键、传回 shell 输出的连接。kubectl 请求 API 服务器将连接升级为 WebSocket，用不同编号的通道承载各路数据。这里需要对 pods/exec 拥有 create 权限。它能让你在容器中执行命令，权限比读取日志大得多。本例中，API 服务器到 kubelet 这一段仍使用较早的 SPDY 协议，由 API 服务器在两种协议间转换。kubelet 通过 CRI 请 containerd 准备执行命令，得到一个指向节点回环地址的一次性 URL。",
+      body: "kubectl exec -it web-…-x2kqp -- sh 需要一条能同时传入按键、传回 shell 输出的连接。kubectl 请求 API Server 将连接升级为 WebSocket，用不同编号的通道承载各路数据。这里需要对 pods/exec 拥有 create 权限。它能让你在容器中执行命令，权限比读取日志大得多。本例中，API Server 到 kubelet 这一段仍使用较早的 SPDY 协议，由 API Server 在两种协议间转换。kubelet 通过 CRI 请 containerd 准备执行命令，得到一个指向 Node 回环地址的一次性 URL。",
       facts: [
         ["请求", `POST …/pods/${POD}/exec?command=sh&stdin=true&stdout=true&tty=true`],
         ["RBAC 权限", "对 pods/exec 执行 create"],
-        ["kubectl ↔ API 服务器", "WebSocket · v5.channel.k8s.io · 自 1.31 起"],
+        ["kubectl ↔ API Server", "WebSocket · v5.channel.k8s.io · 自 1.31 起"],
         ["kubelet → containerd", "CRI Exec · 返回流式连接的 URL"],
       ],
       view: "streams",
@@ -136,7 +136,7 @@ export const logsExecPortForward: Lesson = {
       events: [
         ev({
           id: "ks7", at: 60 * S, src: "kubectl", dst: API, layer: "api", size: "0.6 KB", title: "升级到 WebSocket", path: ["sx.api", "sx.api"],
-          says: "kubectl 请求 API 服务器把 exec 请求升级为 WebSocket 连接。",
+          says: "kubectl 请求 API Server 把 exec 请求升级为 WebSocket 连接。",
           info: `kubectl exec -it ${POD} -- sh  →  GET …/exec?… Upgrade: websocket`,
           decoded: [
             sec("握手", [["Upgrade", "websocket"], ["Sec-WebSocket-Protocol", "v5.channel.k8s.io", true], ["响应", "101 Switching Protocols"]]),
@@ -146,9 +146,9 @@ export const logsExecPortForward: Lesson = {
         }),
         ev({
           id: "ks8", at: 60 * S + 5, src: API, dst: KUBELET, layer: "api", size: "0.5 KB", title: "转给 kubelet", path: ["sx.api", "sx.kubelet"],
-          says: "API 服务器另开一条通往 kubelet 的数据流，负责在两端之间转换协议。",
+          says: "API Server 另开一条通往 kubelet 的数据流，负责在两端之间转换协议。",
           info: `POST ${KUBELET_URL}/exec/default/${POD}/web?command=sh&input=1&output=1&tty=1`,
-          decoded: [sec("连接的两段", [["kubectl ↔ API 服务器", "WebSocket"], ["API 服务器 ↔ kubelet", "SPDY/3.1 · kubelet 仍在使用的协议", true], ["1.31 之前", "全程使用 SPDY，许多代理和负载均衡器无法转发"]])],
+          decoded: [sec("连接的两段", [["kubectl ↔ API Server", "WebSocket"], ["API Server ↔ kubelet", "SPDY/3.1 · kubelet 仍在使用的协议", true], ["1.31 之前", "全程使用 SPDY，许多代理和负载均衡器无法转发"]])],
         }),
         ev({
           id: "ks9", at: 60 * S + 8, src: KUBELET, dst: CRI, layer: "node", size: "0.3 KB", title: "调用 CRI Exec", path: ["sx.kubelet", "sx.cri"],
@@ -158,18 +158,18 @@ export const logsExecPortForward: Lesson = {
             sec("ExecRequest", [["container_id", "3f9a1c…  (web)"], ["cmd", '["sh"]'], ["tty · stdin · stdout", "true · true · true"]]),
             sec("ExecResponse", [["url", "http://127.0.0.1:42371/exec/Hx7kR2pQ", true], ["适用范围", "一分钟内只能连接一次"]]),
           ],
-          note: "随后 kubelet 自己连接这个 URL，把它与通往 API 服务器的数据流接起来。containerd 的流式服务只监听回环地址，node-2 外部无法直接访问。",
+          note: "随后 kubelet 自己连接这个 URL，把它与通往 API Server 的数据流接起来。containerd 的流式服务只监听回环地址，node-2 外部无法直接访问。",
         }),
       ],
     },
     {
       title: "进入容器",
       subtitle: "在已有的命名空间里启动新进程",
-      body: "containerd 在 web 容器里启动 sh。它使用容器的挂载、网络、PID 等命名空间，加入同一个 cgroup，以容器用户身份运行。这里没有登录到另一台机器，只是在应用旁边多启动了一个进程。它可以看到应用的文件、环境变量和 /var/run/secrets 下的 ServiceAccount 令牌。每次按键都通过 0 号通道，经 API 服务器和 kubelet 送入，shell 的回显通过 1 号通道返回。调整终端大小时，kubectl 用 4 号通道传送新尺寸。shell 退出时，退出码从 3 号通道传回，kubectl 随之以相同的退出码结束。",
+      body: "containerd 在 web 容器里启动 sh。它使用容器的挂载、网络、PID 等命名空间，加入同一个 cgroup，以容器用户身份运行。这里没有登录到另一台机器，只是在应用旁边多启动了一个进程。它可以看到应用的文件、环境变量和 /var/run/secrets 下的 ServiceAccount 令牌。每次按键都通过 0 号通道，经 API Server 和 kubelet 送入，shell 的回显通过 1 号通道返回。调整终端大小时，kubectl 用 4 号通道传送新尺寸。shell 退出时，退出码从 3 号通道传回，kubectl 随之以相同的退出码结束。",
       facts: [
         ["进程", "sh · 容器内 PID 为 14 · 应用 PID 为 1"],
         ["可见内容", "容器的文件系统、环境变量和令牌"],
-        ["每次按键", "kubectl → API 服务器 → kubelet → containerd → sh"],
+        ["每次按键", "kubectl → API Server → kubelet → containerd → sh"],
         ["前提", "镜像里要有 shell · 常规 distroless 镜像不含 shell"],
       ],
       view: "streams",
@@ -185,8 +185,8 @@ export const logsExecPortForward: Lesson = {
           id: "ks11", at: 63 * S, src: "kubectl", dst: "sh", layer: "net", size: "6 B", title: "输入按键", path: ["sx.kubelet", "sx.web"],
           says: "你输入 ls。每个按键通过 0 号通道进入 shell 的标准输入。",
           info: "通道 0 · 'l' 's' '\\r'",
-          frame: [layer("TLS", "发往 API 服务器", 22), layer("WebSocket", "二进制帧", 6), layer("channel", "0 · 标准输入", 1), layer("data", "ls\\r", 3, true)],
-          decoded: [sec("一次按键的路径", [["kubectl → API 服务器", "WebSocket 帧，通道 0"], ["API 服务器 → kubelet", "SPDY 流：stdin"], ["kubelet → containerd → sh", "在 node-2 上", true]])],
+          frame: [layer("TLS", "发往 API Server", 22), layer("WebSocket", "二进制帧", 6), layer("channel", "0 · 标准输入", 1), layer("data", "ls\\r", 3, true)],
+          decoded: [sec("一次按键的路径", [["kubectl → API Server", "WebSocket 帧，通道 0"], ["API Server → kubelet", "SPDY 流：stdin"], ["kubelet → containerd → sh", "在 node-2 上", true]])],
         }),
         ev({
           id: "ks12", at: 63 * S + 20, src: "sh", dst: "kubectl", layer: "net", size: "0.2 KB", title: "输出返回", path: ["sx.web", "sx.kubelet"],
@@ -206,7 +206,7 @@ export const logsExecPortForward: Lesson = {
     {
       title: "端口转发",
       subtitle: "通往 Pod 网络的隧道",
-      body: "kubectl port-forward pod/web-…-x2kqp 8080:8080 在你的电脑上监听 8080 端口。每个接入的连接都对应一对通道，分别传输数据和错误。路径和 exec 一样，先通过 WebSocket 到 API 服务器，再通过 SPDY 到 kubelet，由 CRI PortForward 调用返回流式连接的 URL。最后，containerd 进入 Pod 的网络命名空间，在里面连接 127.0.0.1:8080。应用看到的是来自自身 localhost 的连接。数据没有经过 Pod 之间的网络，因此这条路径不经 Service、kube-proxy 规则或 NetworkPolicy。",
+      body: "kubectl port-forward pod/web-…-x2kqp 8080:8080 在你的电脑上监听 8080 端口。每个接入的连接都对应一对通道，分别传输数据和错误。路径和 exec 一样，先通过 WebSocket 到 API Server，再通过 SPDY 到 kubelet，由 CRI PortForward 调用返回流式连接的 URL。最后，containerd 进入 Pod 的网络命名空间，在里面连接 127.0.0.1:8080。应用看到的是来自自身 localhost 的连接。数据没有经过 Pod 之间的网络，因此这条路径不经 Service、kube-proxy 规则或 NetworkPolicy。",
       facts: [
         ["你的电脑", "kubectl 监听 127.0.0.1:8080"],
         ["RBAC 权限", "对 pods/portforward 执行 create"],
@@ -218,10 +218,10 @@ export const logsExecPortForward: Lesson = {
       events: [
         ev({
           id: "ks14", at: 120 * S, src: "kubectl", dst: API, layer: "api", size: "0.6 KB", title: "打开隧道", path: ["sx.api", "sx.kubelet"],
-          says: "kubectl 请求打开端口转发数据流。API 服务器和 kubelet 按与 exec 相同的方式建立连接。",
+          says: "kubectl 请求打开端口转发数据流。API Server 和 kubelet 按与 exec 相同的方式建立连接。",
           info: `kubectl port-forward pod/${POD} 8080:8080  →  …/pods/${POD}/portforward · Upgrade: websocket`,
           decoded: [
-            sec("传输路径", [["kubectl ↔ API 服务器", "WebSocket · 在其中封装 SPDY 流"], ["API 服务器 ↔ kubelet", "SPDY"], ["kubelet → containerd", "CRI PortForward · pod_sandbox_id、端口 8080 → 流式连接 URL", true]]),
+            sec("传输路径", [["kubectl ↔ API Server", "WebSocket · 在其中封装 SPDY 流"], ["API Server ↔ kubelet", "SPDY"], ["kubelet → containerd", "CRI PortForward · pod_sandbox_id、端口 8080 → 流式连接 URL", true]]),
             sec("在你的电脑上", [["监听地址", "127.0.0.1:8080 和 [::1]:8080"], ["单条流", "每接收到一个连接就建立一条流"]]),
           ],
         }),
@@ -229,7 +229,7 @@ export const logsExecPortForward: Lesson = {
           id: "ks15", at: 125 * S, src: "curl", dst: "web", layer: "net", size: "0.2 KB", title: "通过隧道请求", path: ["sx.kubelet", "sx.web"],
           says: "你运行 curl localhost:8080。请求穿过隧道，containerd 从 Pod 内部连接应用。",
           info: "GET /healthz · 数据通道，端口 8080",
-          frame: [layer("TLS", "发往 API 服务器", 22), layer("WebSocket", "二进制帧", 6), layer("SPDY", "数据流 · 端口 8080", 8), layer("HTTP", "GET /healthz", 78, true)],
+          frame: [layer("TLS", "发往 API Server", 22), layer("WebSocket", "二进制帧", 6), layer("SPDY", "数据流 · 端口 8080", 8), layer("HTTP", "GET /healthz", 78, true)],
           decoded: [
             sec("在 Pod 内", [["containerd", "进入 Pod 的网络命名空间"], ["建立连接", "127.0.0.1:8080", true], ["应用看到的内容", "来自 127.0.0.1 的连接"]]),
             sec("未参与的组件", [["Service web", "–"], ["kube-proxy · iptables", "–"], ["NetworkPolicy", "– · 数据全程不经过 eth0"]]),
@@ -239,7 +239,7 @@ export const logsExecPortForward: Lesson = {
           id: "ks16", at: 125 * S + 12, src: "web", dst: "curl", layer: "net", size: "0.2 KB", title: "收到回复", path: ["sx.web", "sx.kubelet"],
           says: "应用发出响应，回复沿隧道回到电脑上的 curl。",
           info: "HTTP/1.1 200 OK · ok",
-          decoded: [sec("用途", [["适用范围", "临时查看某个 Pod、连接数据库控制台或访问调试端点"], ["不适用于", "承载实际业务流量 · 所有数据都经过 API 服务器，Pod 退出时隧道也会断开", true], ["port-forward svc/web", "只从 Service 后面选一次 Pod，之后一直连它"]])],
+          decoded: [sec("用途", [["适用范围", "临时查看某个 Pod、连接数据库控制台或访问调试端点"], ["不适用于", "承载实际业务流量 · 所有数据都经过 API Server，Pod 退出时隧道也会断开", true], ["port-forward svc/web", "只从 Service 后面选一次 Pod，之后一直连它"]])],
         }),
       ],
     },
@@ -285,13 +285,13 @@ export const logsExecPortForward: Lesson = {
     { value: "t2", label: "exec 从连接升级到 shell 启动", layer: "node", start: 60 * S, duration: 30 },
     { value: "t3", label: "端口转发的一次请求和响应", layer: "net", start: 125 * S, duration: 12 },
   ],
-  timingNote: "时间取自一次示例运行，API 服务器和 node-2 在同一数据中心。exec 和端口转发的每个字节都要多经过两跳，距离远时会感觉比直连慢。",
+  timingNote: "时间取自一次示例运行，API Server 和 node-2 在同一数据中心。exec 和端口转发的每个字节都要多经过两跳，距离远时会感觉比直连慢。",
   summary: {
     title: "三个命令，一条共同路径",
-    body: "kubectl logs、exec 和 port-forward 都先从你的电脑到 API 服务器，再由 API 服务器联系 Pod 所在节点的 kubelet。日志是 kubelet 从本机磁盘读取的文件，所以会随节点一起消失。exec 和端口转发则由 API 服务器中转数据流，再由容器运行时带进 Pod。前者在容器已有的命名空间中启动新进程，后者从 Pod 自己的 localhost 建立连接。三个命令各自需要不同的 Pod 子资源权限，尤其要慎重授予 exec，它能以应用身份执行命令。",
+    body: "kubectl logs、exec 和 port-forward 都先从你的电脑到 API Server，再由 API Server 联系 Pod 所在 Node 的 kubelet。日志是 kubelet 从本机磁盘读取的文件，所以会随 Node 一起消失。exec 和端口转发则由 API Server 中转数据流，再由容器运行时带进 Pod。前者在容器已有的命名空间中启动新进程，后者从 Pod 自己的 localhost 建立连接。三个命令各自需要不同的 Pod 子资源权限，尤其要慎重授予 exec，它能以应用身份执行命令。",
     facts: [
-      ["路径", "kubectl → API 服务器 → kubelet :10250 → containerd"],
-      ["日志", "pods/log · 在节点磁盘上 · 随节点消失"],
+      ["路径", "kubectl → API Server → kubelet :10250 → containerd"],
+      ["日志", "pods/log · 在 Node 磁盘上 · 随 Node 消失"],
       ["执行命令", "pods/exec · 容器内的新进程"],
       ["下一课", "挂载存储卷"],
     ],

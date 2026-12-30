@@ -44,7 +44,7 @@ export const signedImages: Lesson = {
     "kubelet · node-1": "nodes", "kubelet · node-2": "nodes", "containerd · node-2": "nodes",
   },
   overview: {
-    body: "默认情况下，Kubernetes 会运行 Pod 指定的镜像，不会追问是谁构建的。如果推送令牌泄露，或者有人把标签指向别处，就可能让其他代码以你的应用名义运行。镜像签名分两步解决这个问题。CI 用只有自己持有的私钥为镜像摘要签名，再由 Kyverno 策略要求 API 服务器拒绝任何缺少可信签名的目标镜像。我们跟着一次正常发布从构建走到 Pod 运行，再看一次伪造的发布在哪里被拦住。",
+    body: "默认情况下，Kubernetes 会运行 Pod 指定的镜像，不会追问是谁构建的。如果推送令牌泄露，或者有人把标签指向别处，就可能让其他代码以你的应用名义运行。镜像签名分两步解决这个问题。CI 用只有自己持有的私钥为镜像摘要签名，再由 Kyverno 策略要求 API Server 拒绝任何缺少可信签名的目标镜像。我们跟着一次正常发布从构建走到 Pod 运行，再看一次伪造的发布在哪里被拦住。",
     facts: [
       ["签名", "CI 中的 cosign · 对镜像摘要签名"],
       ["存放", "签名与镜像存入同一仓库"],
@@ -140,7 +140,7 @@ export const signedImages: Lesson = {
         }),
         ev({
           id: "si7", at: 60008, src: KYV, dst: API, layer: "control", size: "0.2 KB", title: "检查通过", path: ["node1", "api"],
-          says: "验证通过，API 服务器继续创建策略。",
+          says: "验证通过，API Server 继续创建策略。",
           info: "AdmissionReview 响应 · allowed: true",
           res: { "sig-ivpol": { kind: "policy", name: "signed-images", sub: "Deny · 公钥验证", state: "creating" } },
           decoded: [sec("AdmissionReview · 响应", [["allowed", "true", true]])],
@@ -154,12 +154,12 @@ export const signedImages: Lesson = {
         }),
         ev({
           id: "si9", at: 60200, src: "webhook controller", dst: API, layer: "control", size: "4.6 KB", title: "注册两个 Webhook", path: ["node1", "api"],
-          says: "Kyverno 请求 API 服务器处理每个 Pod 时调用它两次，先修改对象，再验证结果。",
+          says: "Kyverno 请求 API Server 处理每个 Pod 时调用它两次，先修改对象，再验证结果。",
           info: "PUT mutatingwebhookconfigurations/… · PUT validatingwebhookconfigurations/…",
           decoded: [
             sec("变更阶段", [["name", MUT], ["作用", "为每个标签解析出对应的摘要", true]]),
             sec("验证阶段", [["name", VAL], ["作用", "检查每个镜像的签名", true]]),
-            sec("两者共有的配置", [["rules", "pods · deployments · replicasets · statefulsets · daemonsets · jobs · cronjobs"], ["failurePolicy", "Fail"], ["namespaceSelector", "排除 kube-system 和 kyverno 两个命名空间"]]),
+            sec("两者共有的配置", [["rules", "pods · deployments · replicasets · statefulsets · daemonsets · jobs · cronjobs"], ["failurePolicy", "Fail"], ["namespaceSelector", "排除 kube-system 和 kyverno 两个 Namespace"]]),
           ],
         }),
       ],
@@ -185,7 +185,7 @@ export const signedImages: Lesson = {
         }),
         ev({
           id: "si11", at: 120004, src: "mutating admission", dst: KYV, layer: "control", size: "7.6 KB", title: "需要修改对象吗", path: ["g.mutate", "g.kyverno"],
-          says: "API 服务器把 Deployment 发给 Kyverno 的变更 Webhook，等待答复。",
+          says: "API Server 把 Deployment 发给 Kyverno 的变更 Webhook，等待答复。",
           info: "POST https://kyverno-svc.kyverno.svc:443/ivpol/mutate/signed-images?timeout=10s",
           decoded: [sec("AdmissionReview · 请求", [["Webhook", MUT], ["operation", "UPDATE"], ["对象", "Deployment web 即将保存的版本"]])],
         }),
@@ -250,8 +250,8 @@ export const signedImages: Lesson = {
     },
     {
       title: "按摘要拉取",
-      subtitle: "节点拿到的是已经验证过的内容",
-      body: "回到集群，滚动更新照常开始。Deployment 控制器创建新的 ReplicaSet，它创建的 Pod 也要经过相同的准入流程。镜像引用已经带有摘要，Kyverno 也缓存了验证结果，因此每次检查只需约一毫秒。随后 kubelet 按摘要拉取镜像，containerd 会核对下载内容和摘要。即使有人在验证结束一秒后就改动了标签，节点拿到的仍是签过名的镜像。",
+      subtitle: "Node 拿到的是已经验证过的内容",
+      body: "回到集群，滚动更新照常开始。Deployment Controller 创建新的 ReplicaSet，它创建的 Pod 也要经过相同的准入流程。镜像引用已经带有摘要，Kyverno 也缓存了验证结果，因此每次检查只需约一毫秒。随后 kubelet 按摘要拉取镜像，containerd 会核对下载内容和摘要。即使有人在验证结束一秒后就改动了标签，Node 拿到的仍是签过名的镜像。",
       facts: [
         ["新 ReplicaSet", "web-…c9f6 · 镜像按摘要指定"],
         ["每个 Pod", "再次验证 · 从缓存得到结果"],
@@ -263,14 +263,14 @@ export const signedImages: Lesson = {
       events: [
         ev({
           id: "si20", at: 121000, src: DEPLOY, dst: API, layer: "api", size: "2.6 KB", title: "新 ReplicaSet", path: ["kcm", "api"],
-          says: "Deployment 控制器为更新后的模板创建一个 ReplicaSet。",
+          says: "Deployment Controller 为更新后的模板创建一个 ReplicaSet。",
           info: "POST /apis/apps/v1/namespaces/default/replicasets",
           res: { "web-rs2": { kind: "replicaset", name: "ReplicaSet …c9f6", sub: "期望 1 个 · 1.6.0@sha256", state: "creating" } },
           decoded: [sec("请求体 · ReplicaSet", [["image", `…/shop/web:1.6.0@${DIGEST}`, true], ["准入", "已检查，从缓存返回结果"]])],
         }),
         ev({
           id: "si21", at: 121400, src: RS, dst: API, layer: "api", size: "2.4 KB", title: "新 Pod", path: ["kcm", "api"],
-          says: "ReplicaSet 控制器创建第一个 Pod，准入环节也要检查它。",
+          says: "ReplicaSet Controller 创建第一个 Pod，准入环节也要检查它。",
           info: "POST /api/v1/namespaces/default/pods",
           res: { "web-rs2": { kind: "replicaset", name: "ReplicaSet …c9f6", sub: "1 个 Pod · 1.6.0@sha256" } },
           decoded: [sec("准入检查", [["变更准入", "镜像已带摘要，无需修改"], ["验证准入", "命中缓存 · 允许", true], ["耗时", "在 Kyverno 中耗时约 1 ms"]])],
@@ -429,7 +429,7 @@ export const signedImages: Lesson = {
   ],
   summary: {
     title: "只运行经过验证的内容",
-    body: "有推送权限的人可能改变标签的指向，摘要则与镜像内容一一对应。CI 中的 cosign 为摘要签名，把签名存入镜像仓库。Kyverno 在 API 服务器的准入环节做两件事，先把标签锁定到摘要，再检查这个摘要是否有可信签名，验证失败就拒绝请求。保存的对象带着摘要，因此各节点拉取的都是通过验证的内容。使用无密钥签名时，还可以把信任条件具体到某个分支上的某个工作流。",
+    body: "有推送权限的人可能改变标签的指向，摘要则与镜像内容一一对应。CI 中的 cosign 为摘要签名，把签名存入镜像仓库。Kyverno 在 API Server 的准入环节做两件事，先把标签锁定到摘要，再检查这个摘要是否有可信签名，验证失败就拒绝请求。保存的对象带着摘要，因此各 Node 拉取的都是通过验证的内容。使用无密钥签名时，还可以把信任条件具体到某个分支上的某个工作流。",
     facts: [
       ["签名", "CI 为摘要签名"],
       ["锁定", "变更准入时从标签解析出摘要"],

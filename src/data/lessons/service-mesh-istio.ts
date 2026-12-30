@@ -22,7 +22,7 @@ export const serviceMeshIstio: Lesson = {
   category: "network",
   seo: {
     title: "以 Istio 为例看懂服务网格",
-    description: "从注入第一个边车代理开始，逐步了解 istiod、xDS、mTLS 身份验证、流量分配和重试，再看免边车的 ambient 模式。",
+    description: "从注入第一个 Sidecar 代理开始，逐步了解 istiod、xDS、mTLS 身份验证、流量分配和重试，再看无需 Sidecar 的 Ambient 模式。",
   },
   actors: ["you", "cp", "node1", "node2"],
   pods: { node1: ["other", "other", "v1"], node2: ["other", "v1", "v1"] },
@@ -36,10 +36,10 @@ export const serviceMeshIstio: Lesson = {
     "istio-cni · node-1": "ambient", [ZT1]: "ambient", [ZT2]: "ambient", waypoint: "ambient",
   },
   overview: {
-    body: "应用之间相互调用，常常都需要加密、验证调用方身份、重试、分配流量和统计指标。服务网格把这些工作从业务代码中抽出来。它给每个应用配一个代理，让应用流量经过代理，再由一个控制平面统一配置代理。我们从 Istio 注入的第一个代理讲起，最后看看完全不需要边车的网格怎样运作。",
+    body: "应用之间相互调用，常常都需要加密、验证调用方身份、重试、分配流量和统计指标。服务网格把这些工作从业务代码中抽出来。它给每个应用配一个代理，让应用流量经过代理，再由一个 Control Plane 统一配置代理。我们从 Istio 注入的第一个代理讲起，最后看看完全不需要 Sidecar 的网格怎样运作。",
     facts: [
-      ["数据平面", "Envoy 代理 · 转发流量"],
-      ["控制平面", "istiod · 配置代理"],
+      ["Data Plane", "Envoy 代理 · 转发流量"],
+      ["Control Plane", "istiod · 配置代理"],
       ["应用", "web 调用 api · 代码不变"],
       ["版本", "Istio 1.32"],
     ],
@@ -60,7 +60,7 @@ export const serviceMeshIstio: Lesson = {
       events: [
         ev({
           id: "sm1", at: 0, src: "web-…-kq9tw", dst: "api-…-7d9fk", layer: "net", size: "194 B", title: "明文请求", path: ["node1", "node2"],
-          says: "web 调用 api。两个节点之间沿途能看到流量的人都能读到请求。",
+          says: "web 调用 api。两个 Node 之间沿途能看到流量的人都能读到请求。",
           info: "GET /orders · Host api:8080 · 明文",
           frame: [
             layer("Ethernet", "外层 MAC 地址", 14), layer("IPv4", "10.0.1.11 → 10.0.1.12", 20), layer("UDP", "→ 8472", 8), layer("VXLAN", "VNI 1", 8),
@@ -83,21 +83,21 @@ export const serviceMeshIstio: Lesson = {
       ],
     },
     {
-      title: "安装控制平面",
+      title: "安装 Control Plane",
       subtitle: "用一个 Deployment 运行 istiod",
-      body: "服务网格分两部分。数据平面由转发流量的代理组成，控制平面 istiod 负责配置这些代理。你用普通的 Deployment 安装 istiod，这里只在 node-1 上运行一个 Pod。安装时还会注册一个 Webhook，让 API 服务器在指定命名空间中创建 Pod 前先询问 istiod。给命名空间加上标签就能选中它。已经运行的 Pod 保持原样。",
+      body: "Istio 分两部分。Data Plane 里的代理负责转发流量，Control Plane 里的 istiod 负责给它们下发配置。你用普通的 Deployment 安装 istiod，这里只在 node-1 上运行一个 Pod。安装时还会注册一个 Webhook，让 API Server 在指定 Namespace 中创建 Pod 前先询问 istiod。给 Namespace 加上标签就能选中它。已经运行的 Pod 保持原样。",
       facts: [
-        ["istiod", "Deployment · 位于 istio-system 命名空间"],
+        ["istiod", "Deployment · 位于 istio-system Namespace"],
         ["监听端口", ":15012 配置和证书 · :15017 Webhook"],
         ["Webhook", "Pods · CREATE · failurePolicy Fail"],
-        ["启用方式", "给命名空间加上 istio-injection=enabled"],
+        ["启用方式", "给 Namespace 加上 istio-injection=enabled"],
       ],
       view: "cluster",
       focus: ["you", "api", "node1"],
       events: [
         ev({
           id: "sm3", at: 60000, src: "istioctl", dst: API, layer: "api", size: "3.1 KB", title: "安装 istiod", path: ["you", "api"],
-          says: "你安装了 Istio。它的控制平面由一个名为 istiod 的 Deployment 运行。",
+          says: "你安装了 Istio。它的 Control Plane 由一个名为 istiod 的 Deployment 运行。",
           info: "istioctl install --set profile=default",
           decoded: [
             sec("请求体 · Deployment", [["metadata.name", "istiod · istio-system"], ["image", "docker.io/istio/pilot:1.32.0"], ["端口 15012", "通过 TLS 下发配置和证书"], ["端口 15017", "负责注入的 Webhook"]]),
@@ -105,19 +105,19 @@ export const serviceMeshIstio: Lesson = {
         }),
         ev({
           id: "sm4", at: 60400, src: "istioctl", dst: API, layer: "api", size: "2.6 KB", title: "注册 Webhook", path: ["you", "api"],
-          says: "安装时还注册了一个 Webhook，今后创建 Pod 前 API 服务器会先询问 istiod。",
+          says: "安装时还注册了一个 Webhook，今后创建 Pod 前 API Server 会先询问 istiod。",
           info: "MutatingWebhookConfiguration istio-sidecar-injector",
           decoded: [
             sec("Webhook", [["rules", "CREATE pods"], ["namespaceSelector", "istio-injection: enabled", true], ["clientConfig", "Service istiod:443 · /inject"], ["failurePolicy", "Fail"]]),
           ],
-          note: "failurePolicy 为 Fail 意味着联系不上 istiod 时，带标签的命名空间里就无法创建 Pod。这样能避免 Pod 在无人察觉的情况下脱离网格启动。生产环境应运行多个 istiod 副本。",
+          note: "failurePolicy 为 Fail 意味着联系不上 istiod 时，带标签的 Namespace 里就无法创建 Pod。这样能避免 Pod 在无人察觉的情况下脱离网格启动。生产环境应运行多个 istiod 副本。",
         }),
         ev({
-          id: "sm5", at: 90000, src: "kubectl", dst: API, layer: "api", size: "0.2 KB", title: "给命名空间打标签", path: ["you", "api"],
-          says: "你给 default 命名空间打上标签。里面已经运行的 Pod 照旧运行。",
+          id: "sm5", at: 90000, src: "kubectl", dst: API, layer: "api", size: "0.2 KB", title: "给 Namespace 打标签", path: ["you", "api"],
+          says: "你给 default Namespace 打上标签。里面已经运行的 Pod 照旧运行。",
           info: "kubectl label namespace default istio-injection=enabled",
           decoded: [
-            sec("更新命名空间", [["标签", "istio-injection=enabled", true], ["运行中的 Pod", "没有变化 · Pod 创建后无法再追加普通容器"]]),
+            sec("更新 Namespace", [["标签", "istio-injection=enabled", true], ["运行中的 Pod", "没有变化 · Pod 创建后无法再追加普通容器"]]),
           ],
         }),
       ],
@@ -125,7 +125,7 @@ export const serviceMeshIstio: Lesson = {
     {
       title: "注入代理",
       subtitle: "新 Pod 里多了一个常驻容器",
-      body: `Pod 需要重新创建才能加入网格，因此你让 Deployment 滚动重启。ReplicaSet 控制器请求创建一个只有一个容器的普通 Pod。保存前，API 服务器把 Pod 定义发给 istiod。istiod 返回一个补丁，添加两个容器。istio-init 负责配置一次网络，随后退出。istio-proxy 是常驻的 Envoy 代理。你的 Deployment 里找不到这两个容器，改动发生在每个 Pod 提交给 API 服务器的过程中。`,
+      body: `Pod 需要重新创建才能加入网格，因此你让 Deployment 滚动重启。ReplicaSet Controller 请求创建一个只有一个容器的普通 Pod。保存前，API Server 把 Pod 定义发给 istiod。istiod 返回一个补丁，添加两个容器。istio-init 负责配置一次网络，随后退出。istio-proxy 是常驻的 Envoy 代理。你的 Deployment 里找不到这两个容器，改动发生在每个 Pod 提交给 API Server 的过程中。`,
       facts: [
         ["你写的配置", "1 个容器 · web"],
         ["istio-init", "自动添加 · 只运行一次"],
@@ -143,19 +143,19 @@ export const serviceMeshIstio: Lesson = {
         }),
         ev({
           id: "sm7", at: 120060, src: API, dst: "istiod", layer: "control", size: "4.0 KB", title: "先询问 istiod", path: ["api", "node1"],
-          says: "新的 web Pod 创建请求到了。API 服务器保存前先把定义交给 istiod。",
+          says: "新的 web Pod 创建请求到了。API Server 保存前先把定义交给 istiod。",
           info: "POST https://istiod.istio-system.svc:443/inject",
           decoded: [sec("AdmissionReview · 请求", [["operation", "CREATE"], ["对象", "Pod web-…"], ["containers", "web"], ["是否已保存", "否", true]])],
         }),
         ev({
           id: "sm8", at: 120070, src: "istiod", dst: API, layer: "control", size: "7.2 KB", title: "返回补丁", path: ["node1", "api"],
-          says: "istiod 返回一个补丁，加上一个初始化容器和一个代理。",
+          says: "istiod 返回一个补丁，加上一个 Init Container 和一个代理。",
           info: "AdmissionReview 响应 · JSONPatch · 允许",
           decoded: [
             sec("新增的 initContainers", [["istio-init", "写入 iptables 规则 · NET_ADMIN、NET_RAW", true], ["istio-proxy", "restartPolicy: Always · 以 UID 1337 运行", true], ["请求量", "CPU 100m · 内存 128Mi"]]),
             sec("新增的卷", [["istio-token", "ServiceAccount 令牌 · 受众为 istio-ca"], ["istiod-ca-cert", "网格根证书"]]),
           ],
-          note: "设置了 restartPolicy: Always 的初始化容器就是原生边车。它先于应用启动，与应用一同运行，等应用退出后才停止。早期 Istio 把代理作为普通容器加入，无法保证这种顺序。",
+          note: "设置了 restartPolicy: Always 的 Init Container 就是原生 Sidecar。它先于应用启动，与应用一同运行，等应用退出后才停止。早期 Istio 把代理作为普通容器加入，无法保证这种顺序。",
         }),
         ev({
           id: "sm9", at: 123500, src: API, dst: "kubelet · node-1", layer: "node", size: "11 KB", title: "2/2 已就绪", path: ["api", "node1"],
@@ -187,7 +187,7 @@ export const serviceMeshIstio: Lesson = {
             sec("nat 表 · 出站", [["OUTPUT", "-j ISTIO_OUTPUT"], ["来自代理", "-m owner --uid-owner 1337 -j RETURN", true], ["发往 localhost", "-d 127.0.0.1/32 -j RETURN"], ["后续过程", "-j ISTIO_REDIRECT"], ["ISTIO_REDIRECT", "-p tcp -j REDIRECT --to-ports 15001", true]]),
             sec("nat 表 · 入站", [["PREROUTING", "-p tcp -j ISTIO_INBOUND"], ["ISTIO_INBOUND", "-p tcp -j ISTIO_IN_REDIRECT"], ["ISTIO_IN_REDIRECT", "-p tcp -j REDIRECT --to-ports 15006", true]]),
           ],
-          note: "写 iptables 规则需要 NET_ADMIN 权限，有些集群不允许应用 Pod 拥有它。可以改由 Istio CNI 插件从节点上写入相同规则。两种方式都不能只靠重定向来保障安全，因为以 UID 1337 运行的进程能跳过出站重定向。所以访问权限要在接收请求的 Pod 上检查。",
+          note: "写 iptables 规则需要 NET_ADMIN 权限，有些集群不允许应用 Pod 拥有它。可以改由 Istio CNI 插件从 Node 上写入相同规则。两种方式都不能只靠重定向来保障安全，因为以 UID 1337 运行的进程能跳过出站重定向。所以访问权限要在接收请求的 Pod 上检查。",
         }),
         ev({
           id: "sm11", at: 124000, src: WPROXY, dst: WPROXY, layer: "node", size: " - ", title: "代理先启动", path: ["m.wproxy", "m.wproxy"],
@@ -202,8 +202,8 @@ export const serviceMeshIstio: Lesson = {
     },
     {
       title: "给 Pod 一份身份证明",
-      subtitle: "用证书验证服务账号",
-      body: "流量到来前，代理需要有办法证明自己的身份。它在本地生成私钥，把证书签名请求和 Pod 的 ServiceAccount 令牌一起发给 istiod。istiod 请 API 服务器验证令牌，再签发一张标明服务账号的证书，身份为 spiffe://cluster.local/ns/default/sa/web。私钥始终留在 Pod 内。证书有效期为 24 小时，约过一半时间就会自动换新，无需重启。",
+      subtitle: "用证书验证 ServiceAccount",
+      body: "流量到来前，代理需要有办法证明自己的身份。它在本地生成私钥，把证书签名请求和 Pod 的 ServiceAccount 令牌一起发给 istiod。istiod 请 API Server 验证令牌，再签发一张标明 ServiceAccount 的证书，身份为 spiffe://cluster.local/ns/default/sa/web。私钥始终留在 Pod 内。证书有效期为 24 小时，约过一半时间就会自动换新，无需重启。",
       facts: [
         ["身份", "spiffe://cluster.local/ns/default/sa/web"],
         ["身份来源", "Pod 的 ServiceAccount"],
@@ -218,25 +218,25 @@ export const serviceMeshIstio: Lesson = {
           says: "代理向 istiod 申请证书，用 Pod 的令牌证明身份。",
           info: "gRPC CreateCertificate · istiod:15012",
           decoded: [
-            sec("证书签名请求", [["公钥", "RSA 2048"], ["私钥", "留在 Pod 内", true], ["身份证明", "ServiceAccount 令牌 · 受众为 istio-ca"], ["验证方式", "API 服务器 · TokenReview"]]),
+            sec("证书签名请求", [["公钥", "RSA 2048"], ["私钥", "留在 Pod 内", true], ["身份证明", "ServiceAccount 令牌 · 受众为 istio-ca"], ["验证方式", "API Server · TokenReview"]]),
           ],
         }),
         ev({
           id: "sm13", at: 124080, src: "istiod", dst: WPROXY, layer: "control", size: "2.2 KB", title: "收到证书", path: ["m.istiod", "m.wproxy"],
-          says: "istiod 签发证书，写明服务账号，有效期一天。",
+          says: "istiod 签发证书，写明 ServiceAccount，有效期一天。",
           info: "SAN URI:spiffe://cluster.local/ns/default/sa/web",
           decoded: [
             sec("证书", [["签发者", "O=cluster.local"], ["证书主体", "（空）"], ["主体备用名称（SAN）", "spiffe://cluster.local/ns/default/sa/web", true], ["有效期", "24 h", true]]),
             sec("交给 Envoy 的内容", [["传输方式", "Pod 内的 Unix 套接字 · SDS"], ["续期时", "直接更换，无需重启"]]),
           ],
-          note: "共用同一个 ServiceAccount 的 Pod 在网格中具有相同身份。如果应用都使用 default 账号，网格就无法区分它们。因此应为各个应用分配独立的服务账号。",
+          note: "共用同一个 ServiceAccount 的 Pod 在网格中具有相同身份。如果应用都使用 default 账号，网格就无法区分它们。因此应为各个应用分配独立的 ServiceAccount。",
         }),
       ],
     },
     {
       title: "推送配置",
       subtitle: "istiod 告诉每个代理如何处理请求",
-      body: "Envoy 刚启动时还不知道该把请求往哪送。istiod 通过 API 服务器监听 Service、端点和 Istio 自己的资源对象，计算每个代理需要哪些配置，再沿着一条持续打开的数据流发送给它。这个协议叫 xDS。收到变更时，istiod 会等 100 ms，看看还有没有其他变化，再推送受影响的部分。业务请求无需经过 istiod，所以即使它停了，代理也能用上一次的配置继续处理调用。",
+      body: "Envoy 刚启动时还不知道该把请求往哪送。istiod 通过 API Server 监听 Service、端点和 Istio 自己的资源对象，计算每个代理需要哪些配置，再沿着一条持续打开的数据流发送给它。这个协议叫 xDS。收到变更时，istiod 会等 100 ms，看看还有没有其他变化，再推送受影响的部分。业务请求无需经过 istiod，所以即使它停了，代理也能用上一次的配置继续处理调用。",
       facts: [
         ["协议", "通过 gRPC 下发 xDS 配置 · istiod:15012"],
         ["推送内容", "上游集群 · 端点 · 监听器 · 路由"],
@@ -280,7 +280,7 @@ export const serviceMeshIstio: Lesson = {
       events: [
         ev({
           id: "sm16", at: 180000, src: WEB, dst: IPT_WEB, layer: "net", size: "74 B", title: "重定向到 15001", path: ["m.web", "m.wipt"],
-          says: "web 连接 api 服务，规则把连接转给代理。",
+          says: "web 连接 Service api，规则把连接转给代理。",
           info: "SYN → 10.96.45.10:8080 · REDIRECT → :15001",
           decoded: [sec("nat 表 · OUTPUT", [["进程所属用户", "UID 不等于 1337 → 重定向"], ["目标地址", "10.96.45.10:8080 → 127.0.0.1:15001", true], ["web 感知到的变化", "没有变化 · 它看到的是一条已建立的连接"]])],
         }),
@@ -465,7 +465,7 @@ export const serviceMeshIstio: Lesson = {
         }),
         ev({
           id: "sm34", at: 620000, src: BUSYBOX, dst: APROXY, layer: "drop", size: "74 B", title: "没有代理，无法进入", path: ["m.busybox", "m.aproxy"],
-          says: "busybox 重新启动时没带边车，它发出明文 HTTP 请求，连接被重置。",
+          says: "busybox 重新启动时没带 Sidecar，它发出明文 HTTP 请求，连接被重置。",
           info: "0 NR filter_chain_not_found",
           decoded: [
             sec("被调用 Pod 的访问日志", [["标志位", "NR filter_chain_not_found", true], ["含义", "已经没有接受明文流量的监听器"]]),
@@ -476,13 +476,13 @@ export const serviceMeshIstio: Lesson = {
       ],
     },
     {
-      title: "无需边车的网格",
+      title: "无需 Sidecar 的网格",
       subtitle: "ambient 模式",
-      body: "给每个 Pod 安装代理也有成本。这里每个代理预留 100m CPU 和 128Mi 内存，添加或升级代理还要重启 Pod。Istio 的 ambient 模式把工作分成两部分。每个节点运行一个 ztunnel，统一为本机 Pod 处理加密、身份和连接级规则。需要按 HTTP 请求分流或重试时，再添加 waypoint，也就是由整个 Service 或命名空间共享的 Envoy 代理。给命名空间加上标签，运行中的 Pod 就能直接加入。",
+      body: "给每个 Pod 安装代理也有成本。这里每个代理预留 100m CPU 和 128Mi 内存，添加或升级代理还要重启 Pod。Istio 的 ambient 模式把工作分成两部分。每个 Node 运行一个 ztunnel，统一为本机 Pod 处理加密、身份和连接级规则。需要按 HTTP 请求分流或重试时，再添加 waypoint，也就是由整个 Service 或 Namespace 共享的 Envoy 代理。给 Namespace 加上标签，运行中的 Pod 就能直接加入。",
       facts: [
         ["启用方式", "istio.io/dataplane-mode=ambient"],
-        ["ztunnel", "每节点一个 · 约 0.06 vCPU、12 MB"],
-        ["边车", "每 Pod 一个 · 约 0.20 vCPU、60 MB"],
+        ["ztunnel", "每个 Node 一个 · 约 0.06 vCPU、12 MB"],
+        ["Sidecar", "每 Pod 一个 · 约 0.20 vCPU、60 MB"],
         ["HTTP 功能", "需要 waypoint"],
       ],
       view: "ambient",
@@ -490,20 +490,20 @@ export const serviceMeshIstio: Lesson = {
       events: [
         ev({
           id: "sm35", at: 900000, src: "istio-cni · node-1", dst: WEB, layer: "node", size: " - ", title: "无需重启即可加入", path: ["a.cni", "a.web"],
-          says: "你给命名空间打上标签。各节点的 istio-cni 在运行中的 Pod 内设置重定向。",
+          says: "你给 Namespace 打上标签。各 Node 的 istio-cni 在运行中的 Pod 内设置重定向。",
           info: "label namespace istio.io/dataplane-mode=ambient",
-          decoded: [sec("web Pod", [["containers", "web · 没有新增容器", true], ["READY", "1/1"], ["是否重启", "否", true], ["重定向", "由节点在 Pod 的网络命名空间内配置"]])],
-          note: "这里从一组从未使用过边车的 Pod 开始演示。已有边车的 Pod 仍会继续使用它，直到移除边车配置并重新启动。",
+          decoded: [sec("web Pod", [["containers", "web · 没有新增容器", true], ["READY", "1/1"], ["是否重启", "否", true], ["重定向", "由 Node 在 Pod 的网络命名空间内配置"]])],
+          note: "这里从一组从未使用过 Sidecar 的 Pod 开始演示。已有 Sidecar 的 Pod 仍会继续使用它，直到移除 Sidecar 配置并重新启动。",
         }),
         ev({
-          id: "sm36", at: 900010, src: WEB, dst: ZT1, layer: "net", size: "78 B", title: "转到节点的 ztunnel", path: ["a.web", "a.zt1"],
-          says: "web 照常调用 api，这次连接交给本节点的 ztunnel。",
+          id: "sm36", at: 900010, src: WEB, dst: ZT1, layer: "net", size: "78 B", title: "转到 Node 的 ztunnel", path: ["a.web", "a.zt1"],
+          says: "web 照常调用 api，这次连接交给本机的 ztunnel。",
           info: "10.244.1.40 → 10.96.45.10:8080 · ztunnel 接管",
           decoded: [sec("ztunnel", [["充当", "spiffe://cluster.local/ns/default/sa/web", true], ["共用范围", "node-1 上的所有 Pod"], ["是否读取 HTTP 内容", "否 · 只能看到一条连接"]])],
         }),
         ev({
           id: "sm37", at: 900011, src: ZT1, dst: ZT2, layer: "net", size: "0.4 KB", title: "HBONE 隧道", path: ["a.zt1", "a.zt2"],
-          says: "ztunnel 通过 15008 端口上的 mTLS 隧道，把流量送到另一个节点。",
+          says: "ztunnel 通过 15008 端口上的 mTLS 隧道，把流量送到另一个 Node。",
           info: "通过 mTLS 发送 HTTP/2 CONNECT · 10.244.2.40:15008",
           decoded: [
             sec("node-1 上的 ztunnel 日志", [["src.identity", "spiffe://cluster.local/ns/default/sa/web", true], ["dst.addr", "10.244.2.40:15008"], ["dst.hbone_addr", "10.244.2.40:8080"], ["dst.identity", "spiffe://cluster.local/ns/default/sa/api", true]]),
@@ -520,13 +520,13 @@ export const serviceMeshIstio: Lesson = {
           id: "sm39", at: 960000, src: ZT1, dst: "waypoint", layer: "net", size: "0.4 KB", title: "为 HTTP 添加 waypoint", path: ["a.zt1", "a.waypoint"],
           says: "你添加一个 waypoint 处理 HTTP 规则。ztunnel 先将发往 api 的流量送到这里。",
           info: "istioctl waypoint apply · label istio.io/use-waypoint",
-          decoded: [sec("waypoint 代理", [["具体内容", "独立运行在一个 Deployment 中的 Envoy 代理"], ["作用", "分流、重试和执行 HTTP 规则", true], ["共用范围", "一个 Service 或一个命名空间"], ["缺少它时", "ztunnel · 提供 mTLS，按身份和端口执行规则"]])],
+          decoded: [sec("waypoint 代理", [["具体内容", "独立运行在一个 Deployment 中的 Envoy 代理"], ["作用", "分流、重试和执行 HTTP 规则", true], ["共用范围", "一个 Service 或一个 Namespace"], ["缺少它时", "ztunnel · 提供 mTLS，按身份和端口执行规则"]])],
         }),
         ev({
-          id: "sm40", at: 960001, src: "waypoint", dst: ZT2, layer: "net", size: "0.4 KB", title: "继续前往目标节点", path: ["a.waypoint", "a.zt2"],
-          says: "waypoint 执行规则，再把请求转给 api 所在的节点。",
+          id: "sm40", at: 960001, src: "waypoint", dst: ZT2, layer: "net", size: "0.4 KB", title: "继续前往目标 Node", path: ["a.waypoint", "a.zt2"],
+          says: "waypoint 执行规则，再把请求转给 api 所在的 Node。",
           info: "HBONE · waypoint → 10.244.2.40:15008",
-          decoded: [sec("取舍", [["额外的转发", "web → ztunnel → waypoint → ztunnel → api"], ["需要运行的代理", "每个节点一个，按需增加 waypoint", true], ["istiod", "通过 xDS 配置所有代理"]])],
+          decoded: [sec("取舍", [["额外的转发", "web → ztunnel → waypoint → ztunnel → api"], ["需要运行的代理", "每个 Node 一个，按需增加 waypoint", true], ["istiod", "通过 xDS 配置所有代理"]])],
           note: "本步的 CPU 和内存数据来自 Istio 官方基准测试，测试负载为每秒 1000 个请求，每次携带 1 KB 数据。",
         }),
       ],
@@ -541,10 +541,10 @@ export const serviceMeshIstio: Lesson = {
   timingNote: "后面的操作跨越数分钟，时间图只展示第一次调用。首次调用需要新建连接，后续调用会复用连接，本例中约需 1 ms。",
   summary: {
     title: "让网络认出调用双方",
-    body: "服务网格有两部分。代理经手每次调用，因此能加密、验证调用方、重试、分流和计数。控制平面根据你提交的对象为代理生成配置、签发证书，业务流量无需经过它。应用本身保持不变。代价是要运行更多代理，还多了一套可能配错的系统。当许多服务都有相同需求时，网格就更值得用。",
+    body: "服务网格有两部分。代理经手每次调用，因此能加密、验证调用方、重试、分流和计数。Control Plane 根据你提交的对象为代理生成配置、签发证书，业务流量无需经过它。应用本身保持不变。代价是要运行更多代理，还多了一套可能配错的系统。当许多服务都有相同需求时，网格就更值得用。",
     facts: [
-      ["数据平面", "Envoy 边车，或 ztunnel 和 waypoint"],
-      ["控制平面", "istiod · 注入代理、签发证书、下发配置"],
+      ["Data Plane", "Envoy Sidecar，或 ztunnel 和 waypoint"],
+      ["Control Plane", "istiod · 注入代理、签发证书、下发配置"],
       ["身份", "通过 mTLS 验证的 ServiceAccount"],
       ["下一课", "启动一个容器"],
     ],

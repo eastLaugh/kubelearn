@@ -40,7 +40,7 @@ export const modelServerStartup: Lesson = {
     [GPU]: "GPU",
   },
   overview: {
-    body: "模型服务也是普通的 Deployment，只是处理的数据量格外大。这里 vLLM 在 node-2 的 L4 显卡上运行 Llama 3.1 8B。镜像约 9 GB，模型权重另有 16 GB。两者都到齐后，才能把权重加载到 GPU 显存。整个过程需要几分钟。从 web 应用照搬过来的存活探针，会在服务还来不及响应时就触发重启。我们从首次启动开始，看看它为何反复失败，以及启动探针怎样解决问题。",
+    body: "模型服务也是普通的 Deployment，只是处理的数据量格外大。这里 vLLM 在 node-2 的 L4 显卡上运行 Llama 3.1 8B。镜像约 9 GB，模型权重另有 16 GB。两者都到齐后，才能把权重加载到 GPU 显存。整个过程需要几分钟。从 web 应用照搬过来的 livenessProbe（存活探针），会在服务还来不及响应时就触发重启。我们从首次启动开始，看看它为何反复失败，以及 startupProbe（启动探针）怎样解决问题。",
     facts: [
       ["服务", "vLLM · 在 :8000 提供兼容 OpenAI 的 API"],
       ["模型", "Llama 3.1 8B Instruct · BF16 · 16 GB"],
@@ -74,7 +74,7 @@ export const modelServerStartup: Lesson = {
         }),
         ev({
           id: "ms2", at: 400, src: SCHED, dst: API, layer: "api", size: "0.3 KB", title: "绑定到 node-2", path: ["sched", "api"],
-          says: "只有 node-2 有 GPU，调度器把 Pod 绑定到那里。",
+          says: "只有 node-2 有 GPU，Scheduler 把 Pod 绑定到那里。",
           info: `POST …/pods/${POD}/binding · 目标 node-2`,
           pods: { node2: ["other", "v1", "other", "starting"] },
           decoded: [sec("过滤", [["node-1", "Insufficient nvidia.com/gpu"], ["node-2", "1 块 GPU 空闲 · 已容忍污点 ✓", true]])],
@@ -84,7 +84,7 @@ export const modelServerStartup: Lesson = {
     {
       title: "拉取大镜像",
       subtitle: "程序运行前先下载 9 GB",
-      body: "在 node-2 上，kubelet 分配好 GPU，请 containerd 拉取镜像。node-2 从未运行过 vLLM，containerd 得下载所有镜像层，包括 CUDA 库、PyTorch 和 vLLM 本身，压缩后约 9 GB。按 60 MB/s 算，下载要两分半钟，解包再花一分钟。此时探针还没开始工作，因为容器尚未创建。如果节点已经有镜像缓存，这一步只需几秒，和“拉取镜像”那一课一样。",
+      body: "在 node-2 上，kubelet 分配好 GPU，请 containerd 拉取镜像。node-2 从未运行过 vLLM，containerd 得下载所有镜像层，包括 CUDA 库、PyTorch 和 vLLM 本身，压缩后约 9 GB。按 60 MB/s 算，下载要两分半钟，解包再花一分钟。此时探针还没开始工作，因为容器尚未创建。如果 Node 已经有镜像缓存，这一步只需几秒，和“拉取镜像”那一课一样。",
       facts: [
         ["镜像", "压缩后约 9 GB · CUDA、PyTorch、vLLM"],
         ["下载", "60 MB/s 下约 150 秒"],
@@ -111,7 +111,7 @@ export const modelServerStartup: Lesson = {
           says: "3 分 30 秒后，镜像下载和解包完成。",
           info: "Successfully pulled image \"vllm/vllm-openai:latest\" in 3m30s",
           decoded: [sec("拉取", [["下载", "约 2 分 35 秒"], ["解包", "约 55 秒"], ["磁盘", "解包后约 20 GB", true]])],
-          note: "GPU 镜像体积大，适合在 GPU 节点上预先拉取。可以用 DaemonSet 在各节点运行该镜像，也可以制作预装了它的节点系统镜像。",
+          note: "GPU 镜像体积大，适合在 GPU Node 上预先拉取。可以用 DaemonSet 在各 Node 运行该镜像，也可以制作预装了它的 Node 系统镜像。",
         }),
       ],
     },
@@ -263,9 +263,9 @@ export const modelServerStartup: Lesson = {
     {
       title: "时间花在哪里",
       subtitle: "每种优化能省下什么",
-      body: "算一算全新 GPU 节点上的冷启动时间。如果还得靠自动扩缩器新建节点，像“节点如何加入集群”那一课一样，先要一分钟以上。接着拉镜像三分半钟，下载权重接近三分钟，加载和准备又要约一分钟。不同阶段有不同的优化办法。可以在 GPU 节点预拉镜像，把权重保存在卷里或集群附近的对象存储里，也可以保持一个副本随时可用。像 KEDA 那一课那样把模型服务缩到零，空闲期后的第一个请求就得等完剩下的冷启动过程。",
+      body: "算一算全新 GPU Node 上的冷启动时间。如果还得靠 Cluster Autoscaler 新建 Node，像“Node 如何加入集群”那一课一样，先要一分钟以上。接着拉镜像三分半钟，下载权重接近三分钟，加载和准备又要约一分钟。不同阶段有不同的优化办法。可以在 GPU Node 预拉镜像，把权重保存在卷里或集群附近的对象存储里，也可以保持一个副本随时可用。像 KEDA 那一课那样把模型服务缩到零，空闲期后的第一个请求就得等完剩下的冷启动过程。",
       facts: [
-        ["新节点", "需要新建时约 1 至 2 分钟"],
+        ["新 Node", "需要新建时约 1 至 2 分钟"],
         ["镜像", "3 分 30 秒 · 预拉后只需几秒"],
         ["权重", "联网下载约 3 分钟 · 从持久卷读取约 30 秒"],
         ["加载", "约 1 分钟 · 权重、KV 缓存、CUDA 图"],
@@ -281,7 +281,7 @@ export const modelServerStartup: Lesson = {
             sec("首次冷启动", [["拉取镜像", "3 分 30 秒"], ["下载权重", "约 3 分钟"], ["加载与准备", "约 1 分钟"], ["合计", "约 7 分 30 秒", true]]),
             sec("这次热启动", [["拉取镜像", "0 · node-2 上已有镜像"], ["读取权重", "从 PVC 读取约 30 秒"], ["加载与准备", "约 1 分钟"], ["合计", "约 1 分 30 秒", true]]),
           ],
-          note: "启动探针的 10 分钟是按这个节点上最慢的情况选的。留得太少，可能再次陷入崩溃循环。留得太多，真正卡死的服务要等更久才会被发现。",
+          note: "启动探针的 10 分钟是按这个 Node 上最慢的情况选的。留得太少，可能再次陷入崩溃循环。留得太多，真正卡死的服务要等更久才会被发现。",
         }),
       ],
     },

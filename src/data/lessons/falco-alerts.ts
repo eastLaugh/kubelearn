@@ -46,24 +46,24 @@ export const falcoAlerts: Lesson = {
     [SIDEKICK]: "Falcosidekick", [TALON]: "Talon",
   },
   overview: {
-    body: "RBAC、准入检查和 NetworkPolicy 决定哪些操作可以发生，却看不到容器启动后程序具体做了什么。Falco 负责观察这个阶段。它在每个节点上监听 Linux 内核事件，用规则逐条检查，匹配时发出告警。我们跟着两次告警从内核走到接收者。第一次有人在 web Pod 中打开了 shell，第二次运行了一个镜像里原本没有的程序。",
+    body: "RBAC、准入检查和 NetworkPolicy 决定哪些操作可以发生，却看不到容器启动后程序具体做了什么。Falco 负责观察这个阶段。它在每个 Node 上监听 Linux 内核事件，用规则逐条检查，匹配时发出告警。我们跟着两次告警从内核走到接收者。第一次有人在 web Pod 中打开了 shell，第二次运行了一个镜像里原本没有的程序。",
     facts: [
-      ["运行方式", "DaemonSet · 每个节点一个 Pod"],
-      ["监听方式", "节点内核中的 eBPF 探针"],
+      ["运行方式", "DaemonSet · 每个 Node 一个 Pod"],
+      ["监听方式", "Node 内核中的 eBPF 探针"],
       ["会主动阻止吗", "不会 · 负责检测和报告"],
       ["版本", "Falco 0.45 · Helm chart 9.2"],
     ],
   },
   steps: [
     {
-      title: "每个节点一个 Pod",
+      title: "每个 Node 一个 Pod",
       subtitle: "每台机器都有自己的内核",
-      body: "同一节点上的所有容器共享一个内核。要监听这个内核，就得在该节点上运行探针。因此 Falco 使用 DaemonSet，每个节点一个 Pod，新节点加入时也会自动添加。你的应用 Pod 无需做任何改动。Helm Chart 还可以安装两个辅助组件，Falcosidekick 负责转发告警，Talon 可以根据告警采取行动。二者都是可选的普通 Deployment。",
+      body: "同一 Node 上的所有容器共享一个内核。要监听这个内核，就得在该 Node 上运行探针。因此 Falco 使用 DaemonSet，每个 Node 一个 Pod，新 Node 加入时也会自动添加。你的应用 Pod 无需做任何改动。Helm Chart 还可以安装两个辅助组件，Falcosidekick 负责转发告警，Talon 可以根据告警采取行动。二者都是可选的普通 Deployment。",
       facts: [
         ["安装", "helm install falco falcosecurity/falco -n falco"],
-        ["Falco", "DaemonSet · 2 个节点，2 个 Pod"],
+        ["Falco", "DaemonSet · 2 个 Node，2 个 Pod"],
         ["辅助组件", "Falcosidekick · Falco Talon"],
-        ["应用 Pod", "保持原样 · 不加边车，无需重启"],
+        ["应用 Pod", "保持原样 · 不加 Sidecar，无需重启"],
       ],
       view: "cluster",
       focus: ["you", "api", "node1", "node2"],
@@ -74,17 +74,17 @@ export const falcoAlerts: Lesson = {
           info: "helm install falco … --set falcosidekick.enabled=true",
           res: { "falco-ds": { kind: "daemonset", name: "DaemonSet falco", sub: "0/2 就绪", state: "creating" } },
           decoded: [
-            sec("在 falco 命名空间中创建的资源", [["DaemonSet", "falco · 镜像 falcosecurity/falco:0.45.2", true], ["Deployment · 转发告警", "falco-falcosidekick · Service :2801"], ["Deployment · 响应告警", "falco-talon · :2803 (responseActions.enabled)"], ["ConfigMap", "falco.yaml · 自定义规则"]]),
-            sec("容忍度", [["控制平面污点", "已容忍此污点，因此也能监控控制平面节点"]]),
+            sec("在 falco Namespace 中创建的资源", [["DaemonSet", "falco · 镜像 falcosecurity/falco:0.45.2", true], ["Deployment · 转发告警", "falco-falcosidekick · Service :2801"], ["Deployment · 响应告警", "falco-talon · :2803 (responseActions.enabled)"], ["ConfigMap", "falco.yaml · 自定义规则"]]),
+            sec("容忍度", [["Control Plane 污点", "已容忍此污点，因此也能监控 Control Plane Node"]]),
           ],
         }),
         ev({
           id: "fa2", at: 250, src: API, dst: KUBELET, layer: "control", size: "4.2 KB", title: "为 node-2 创建 Pod", path: ["api", "node2"],
-          says: "DaemonSet 控制器给每个节点创建了一个 Pod。node-2 上的 kubelet 发现分配给自己的那个。",
+          says: "DaemonSet Controller 给每个 Node 创建了一个 Pod。node-2 上的 kubelet 发现分配给自己的那个。",
           info: "WATCH ADDED Pod falco-x9k2v · nodeName=node-2",
           pods: { node1: ["other", "v1", "starting", "other"], node2: ["other", "v1", "v1", "starting"] },
           decoded: [
-            sec("Pod 的 spec", [["securityContext.privileged", "true", true], ["hostPath · 进程信息", "/proc → /host/proc · 节点上的进程"], ["hostPath · 运行时", "容器运行时的套接字"], ["初始化容器", "falcoctl 获取规则 · falco-driver-loader 选择驱动"]]),
+            sec("Pod 的 spec", [["securityContext.privileged", "true", true], ["hostPath · 进程信息", "/proc → /host/proc · Node 上的进程"], ["hostPath · 运行时", "容器运行时的套接字"], ["Init Container", "falcoctl 获取规则 · falco-driver-loader 选择驱动"]]),
           ],
           note: "即便是安全工具，以特权模式运行也会获得很大的权限。Chart 的 driver.modernEbpf.leastPrivileged 选项可以改为只授予 CAP_BPF、CAP_PERFMON 等少数必要权能。",
         }),
@@ -102,7 +102,7 @@ export const falcoAlerts: Lesson = {
     {
       title: "挂接内核探针",
       subtitle: "Falco 启动时做什么",
-      body: "进入 node-2。就绪之前，Falco 要做三件事。先加载规则，确定需要监听哪些内核事件。然后加载 eBPF 程序，挂到内核提供的跟踪点（tracepoint）上。最后摸清节点上已经在运行什么，从 /proc 读取进程信息，从 containerd 获取容器列表。只有把事件对应到具体进程和容器，它才知道是谁做了什么。",
+      body: "进入 node-2。就绪之前，Falco 要做三件事。先加载规则，确定需要监听哪些内核事件。然后加载 eBPF 程序，挂到内核提供的跟踪点（tracepoint）上。最后摸清 Node 上已经在运行什么，从 /proc 读取进程信息，从 containerd 获取容器列表。只有把事件对应到具体进程和容器，它才知道是谁做了什么。",
       facts: [
         ["规则", "falco_rules.yaml · 25 条稳定规则"],
         ["探针", "现代 eBPF 驱动 · 无需构建内核模块"],
@@ -143,7 +143,7 @@ export const falcoAlerts: Lesson = {
         }),
         ev({
           id: "fa7", at: 21120, src: LIBS, dst: LIBS, layer: "node", size: "180 KB", title: "建立进程表", path: ["f.libs", "f.libs"],
-          says: "Falco 将节点上已有的进程记入表中。准备工作完成，它开始持续监听。",
+          says: "Falco 将 Node 上已有的进程记入表中。准备工作完成，它开始持续监听。",
           info: "/host/proc · 214 个进程",
           decoded: [
             sec("进程表", [["PID 48211", "web 应用 · 父进程为 containerd-shim"], ["对应的 cgroup", `…/cri-containerd-${CID.slice(0, 6)}….scope`, true], ["更新方式", "fork、exec 和 exit 事件"]]),
@@ -154,12 +154,12 @@ export const falcoAlerts: Lesson = {
     {
       title: "有人打开 shell",
       subtitle: "获准的操作也值得关注",
-      body: "假设你的 kubeconfig 被复制，其他人用它对一个 web Pod 运行 kubectl exec。API 服务器验证证书，检查 RBAC，确认这个用户拥有 exec 权限，就把连接转给 kubelet。已有的各项检查都正常工作，也都允许了请求。此后 API 服务器只在键盘和进程之间转发字节。在 shell 内敲入的命令不会逐条变成 API 请求，因此这些准入规则也看不到它们。",
+      body: "假设你的 kubeconfig 被复制，其他人用它对一个 web Pod 运行 kubectl exec。API Server 验证证书，检查 RBAC，确认这个用户拥有 exec 权限，就把连接转给 kubelet。已有的各项检查都正常工作，也都允许了请求。此后 API Server 只在键盘和进程之间转发字节。在 shell 内敲入的命令不会逐条变成 API 请求，因此这些准入规则也看不到它们。",
       facts: [
         ["命令", `kubectl exec -it ${POD} -- sh`],
         ["身份认证", "你的证书 · 有效"],
         ["RBAC", "create pods/exec · 允许"],
-        ["键盘输入", "对 API 服务器而言只是一条字节流"],
+        ["键盘输入", "对 API Server 而言只是一条字节流"],
       ],
       view: "cluster",
       focus: ["you", "api", "node2"],
@@ -173,14 +173,14 @@ export const falcoAlerts: Lesson = {
             sec("请求", [["Upgrade", "websocket"], ["command", "sh"], ["tty", "true", true], ["用户", "kubernetes-admin · 来自你的 kubeconfig"]]),
             sec("检查项", [["身份认证", "客户端证书 ✓"], ["RBAC", "create pods/exec ✓"], ["准入", "没有准入组件拒绝请求"]]),
           ],
-          note: "启用 API 服务器审计日志后，可以从记录中查到这个请求和用户名。Falco 也可以通过 k8saudit 插件读取审计日志。仅靠内核事件，只能知道容器内的用户。",
+          note: "启用 API Server 审计日志后，可以从记录中查到这个请求和用户名。Falco 也可以通过 k8saudit 插件读取审计日志。仅靠内核事件，只能知道容器内的用户。",
         }),
         ev({
           id: "fa9", at: 600030, src: API, dst: KUBELET, layer: "api", size: "0.5 KB", title: "转到 kubelet", path: ["api", "node2"],
-          says: "API 服务器把数据流接到 node-2 上的 kubelet，kubelet 让容器运行时在容器里启动 shell。",
+          says: "API Server 把数据流接到 node-2 上的 kubelet，kubelet 让容器运行时在容器里启动 shell。",
           info: "POST https://10.0.1.12:10250/exec/default/…/web → CRI Exec",
           decoded: [
-            sec("在节点上", [["kubelet → containerd", "Exec · 容器 web · tty=true"], ["containerd-shim → runc", "加入容器的命名空间"], ["接下来", "execve(\"/bin/sh\")", true]]),
+            sec("在 Node 上", [["kubelet → containerd", "Exec · 容器 web · tty=true"], ["containerd-shim → runc", "加入容器的命名空间"], ["接下来", "execve(\"/bin/sh\")", true]]),
           ],
         }),
       ],
@@ -228,11 +228,11 @@ export const falcoAlerts: Lesson = {
     {
       title: "是哪个 Pod",
       subtitle: "从编号找到名称",
-      body: "内核并不了解 Pod。Falco 从缓冲区读到的是进程 ID、一些数字和一条 cgroup 路径。它的程序库解码事件，更新进程表，从表里找到父进程名称。接着从 cgroup 路径提取容器 ID，容器插件再用这个 ID 查询之前从 containerd 获取的列表。现在这条事件有了镜像、Pod 名和命名空间，规则就能按名字匹配。",
+      body: "内核并不了解 Pod。Falco 从缓冲区读到的是进程 ID、一些数字和一条 cgroup 路径。它的程序库解码事件，更新进程表，从表里找到父进程名称。接着从 cgroup 路径提取容器 ID，容器插件再用这个 ID 查询之前从 containerd 获取的列表。现在这条事件有了镜像、Pod 名和 Namespace，规则就能按名字匹配。",
       facts: [
         ["内核提供", "PID, uid, tty, cgroup"],
         ["进程表补充", "父进程及其祖先进程"],
-        ["containerd 补充", "镜像 · Pod · 命名空间"],
+        ["containerd 补充", "镜像 · Pod · Namespace"],
         ["逐条事件需要查询谁", "无需额外请求 · 信息已在内存中"],
       ],
       view: "falco",
@@ -254,7 +254,7 @@ export const falcoAlerts: Lesson = {
           decoded: [
             sec("查询结果", [["container.id", CID], ["container.name", "web"], ["container.image.tag", "1.4.2"], ["k8s.pod.name", POD, true], ["k8s.ns.name", "default", true]]),
           ],
-          note: "这些名称来自容器运行时。若还需要所属 Deployment 或命名空间标签等信息，可以使用可选的 k8smeta 插件。",
+          note: "这些名称来自容器运行时。若还需要所属 Deployment 或 Namespace 标签等信息，可以使用可选的 k8smeta 插件。",
         }),
       ],
     },
@@ -292,9 +292,9 @@ export const falcoAlerts: Lesson = {
       ],
     },
     {
-      title: "告警离开节点",
+      title: "告警离开 Node",
       subtitle: "先输出，再由转发器分发",
-      body: "Falco 把告警写到标准输出，日志采集器可以像采集其他 Pod 的日志一样读到它。同时，Falco 把 JSON 格式的告警发给 Falcosidekick，汇集各节点的告警。Falcosidekick 可以转发到多个目的地，每个目的地都有自己的最低优先级。本例中 Slack 的门槛是 Warning，这次只有 Notice，因此没有打扰值班人员。记录仍会留在日志中，方便以后追查这个 Pod 上的其他事件。",
+      body: "Falco 把告警写到标准输出，日志采集器可以像采集其他 Pod 的日志一样读到它。同时，Falco 把 JSON 格式的告警发给 Falcosidekick，汇集各 Node 的告警。Falcosidekick 可以转发到多个目的地，每个目的地都有自己的最低优先级。本例中 Slack 的门槛是 Warning，这次只有 Notice，因此没有打扰值班人员。记录仍会留在日志中，方便以后追查这个 Pod 上的其他事件。",
       facts: [
         ["默认开启", "stdout · syslog"],
         ["HTTP 输出", "POST http://falco-falcosidekick:2801"],
@@ -314,7 +314,7 @@ export const falcoAlerts: Lesson = {
         }),
         ev({
           id: "fa18", at: 600093, src: OUT, dst: SIDEKICK, layer: "net", size: "1.4 KB", title: "发送给 Falcosidekick", path: ["f.out", "f.sidekick"],
-          says: "告警也会发给 Falcosidekick，它接收每个节点上的 Falco Pod 发来的消息。",
+          says: "告警也会发给 Falcosidekick，它接收每个 Node 上的 Falco Pod 发来的消息。",
           info: "POST / HTTP/1.1 · Host falco-falcosidekick:2801",
           decoded: [
             sec("请求体", [["规则", SHELL_RULE], ["output_fields", "proc.name, proc.pname, k8s.pod.name, k8s.ns.name, …", true], ["time", "2026-11-24T18:24:07.114Z"]]),
@@ -388,7 +388,7 @@ export const falcoAlerts: Lesson = {
       events: [
         ev({
           id: "fa23", at: 720003, src: OUT, dst: SIDEKICK, layer: "net", size: "1.6 KB", title: "转发给 Falcosidekick", path: ["f.out", "f.sidekick"],
-          says: "这条 Critical 告警沿着第一次告警的路径离开节点。",
+          says: "这条 Critical 告警沿着第一次告警的路径离开 Node。",
           info: `POST / · rule=${DROP_RULE}`,
           decoded: [
             sec("请求体", [["优先级", "Critical", true], ["output_fields.proc.exepath", "/tmp/x"], ["output_fields.proc.pname", "sh"], ["output_fields.k8s.pod.name", POD], ["output_fields.k8s.ns.name", "default"]]),
@@ -416,7 +416,7 @@ export const falcoAlerts: Lesson = {
     {
       title: "替换 Pod",
       subtitle: "通过普通的 Kubernetes 操作响应",
-      body: "Talon 没有特殊权限通道。它是一个使用 ServiceAccount 的 Pod，绑定的 ClusterRole 允许删除 Pod，因此它像其他客户端一样向 API 服务器提交请求。kubelet 停止容器，其中的 shell 和下载的程序也随之结束。ReplicaSet 发现三个副本只剩两个，就用干净的镜像创建一个新 Pod。不过之前泄露的 kubeconfig 仍然有效，这部分需要看到 Slack 告警的值班人员处理。",
+      body: "Talon 没有特殊权限通道。它是一个使用 ServiceAccount 的 Pod，绑定的 ClusterRole 允许删除 Pod，因此它像其他客户端一样向 API Server 提交请求。kubelet 停止容器，其中的 shell 和下载的程序也随之结束。ReplicaSet Controller 发现三个副本只剩两个，就用干净的镜像创建一个新 Pod。不过之前泄露的 kubeconfig 仍然有效，这部分需要看到 Slack 告警的值班人员处理。",
       facts: [
         ["请求", `DELETE pods/${POD} · 宽限期 5 秒`],
         ["授权来源", "RBAC · Talon 的 ClusterRole"],
@@ -429,7 +429,7 @@ export const falcoAlerts: Lesson = {
       events: [
         ev({
           id: "fa26", at: 720300, src: TALON, dst: API, layer: "api", size: "0.4 KB", title: "删除 Pod", path: ["node1", "api"],
-          says: "Talon 以自己的 ServiceAccount 身份请求 API 服务器删除这个 Pod。",
+          says: "Talon 以自己的 ServiceAccount 身份请求 API Server 删除这个 Pod。",
           info: `DELETE …/pods/${POD}  gracePeriodSeconds=5`,
           decoded: [
             sec("请求", [["用户", "system:serviceaccount:falco:falco-talon"], ["RBAC", "delete pods ✓ · 来自其 ClusterRole", true], ["gracePeriodSeconds", "5"]]),
@@ -447,7 +447,7 @@ export const falcoAlerts: Lesson = {
         }),
         ev({
           id: "fa28", at: 720400, src: "kube-controller-manager", dst: API, layer: "control", size: "2.1 KB", title: "补回三个副本", path: ["kcm", "api"],
-          says: "ReplicaSet 控制器发现少了一个 Pod，于是创建新副本。",
+          says: "ReplicaSet Controller 发现少了一个 Pod，于是创建新副本。",
           info: "POST …/pods  web-…-t6n9c",
           pods: { node1: WATCHED.node1, node2: ["other", "starting", "v1", "other"] },
           decoded: [
@@ -468,7 +468,7 @@ export const falcoAlerts: Lesson = {
     {
       title: "减少误报，了解盲区",
       subtitle: "让告警值得处理",
-      body: "经常误报的规则容易被人忽略，因此运行 Falco 也需要持续调整规则。保留默认文件，在自己的规则文件里覆盖指定的部分。比如这里把专门用于调试的命名空间中打开的 shell 视为预期行为。还要了解 Falco 可能漏掉什么。节点过于繁忙时，环形缓冲区可能写满，事件会丢失，Falco 也会为此发出告警。此外，它只会检查规则关注的事件，内核探针也看不到部署范围外的活动。",
+      body: "经常误报的规则容易被人忽略，因此运行 Falco 也需要持续调整规则。保留默认文件，在自己的规则文件里覆盖指定的部分。比如这里把专门用于调试的 Namespace 中打开的 shell 视为预期行为。还要了解 Falco 可能漏掉什么。Node 过于繁忙时，环形缓冲区可能写满，事件会丢失，Falco 也会为此发出告警。此外，它只会检查规则关注的事件，内核探针也看不到部署范围外的活动。",
       facts: [
         ["调整手段", "宏 · 列表 · 例外条件"],
         ["自定义文件", "/etc/falco/rules.d/ · Chart 中用 customRules"],
@@ -480,20 +480,20 @@ export const falcoAlerts: Lesson = {
       events: [
         ev({
           id: "fa30", at: 3600000, src: RULES, dst: RULES, layer: "control", size: "0.3 KB", title: "加入例外条件", path: ["f.rules", "f.rules"],
-          says: "你补上规则预留的宏，说明 debug 命名空间内经批准的 shell 操作属于预期行为。",
+          says: "你补上规则预留的宏，说明 debug Namespace 内经批准的 shell 操作属于预期行为。",
           info: "helm upgrade … customRules → rules.d/shells.yaml",
           decoded: [
             sec("shells.yaml", [["macro", "user_expected_terminal_shell_in_container_conditions"], ["状况", "(k8s.ns.name = \"debug\")", true], ["override", "condition: replace"]]),
-            sec("产生的变化", [["debug 命名空间", "不告警"], ["其他位置", "没有变化"], ["应用后", "DaemonSet 逐个节点滚动更新 Pod"]]),
+            sec("产生的变化", [["debug Namespace", "不告警"], ["其他位置", "没有变化"], ["应用后", "DaemonSet 逐个 Node 滚动更新 Pod"]]),
           ],
           note: "例外条件要尽可能具体。如果仅凭镜像名或程序名就整类排除，可能会漏掉其中的异常活动。",
         }),
         ev({
           id: "fa31", at: 3700000, src: PROBE, dst: RING, layer: "drop", size: " - ", title: "缓冲区已满", path: ["f.probe", "f.ring"],
-          says: "节点非常繁忙，探针找不到可用空间，就把这条事件计为丢失，继续处理后续事件。",
+          says: "Node 非常繁忙，探针找不到可用空间，就把这条事件计为丢失，继续处理后续事件。",
           info: "n_drops_buffer += 1",
           decoded: [
-            sec("处理方式", [["是否等待腾出空间", "从不等待 · 否则会拖慢节点上的每个程序"], ["丢弃并计数", "是", true]]),
+            sec("处理方式", [["是否等待腾出空间", "从不等待 · 否则会拖慢 Node 上的每个程序"], ["丢弃并计数", "是", true]]),
             sec("如果持续出现这种情况", [["扩大缓冲区", "buf_size_preset"], ["减少事件", "精简规则集 · base_syscalls"], ["增加 CPU", "Chart 的上限为 1 核 CPU"]]),
           ],
         }),
@@ -516,10 +516,10 @@ export const falcoAlerts: Lesson = {
     { value: "t4", label: "告警发往 Talon 和 Slack", layer: "net", start: 720003, duration: 237 },
     { value: "t5", label: "删除并补建 Pod", layer: "control", start: 720300, duration: 3700 },
   ],
-  timingNote: "时间来自一次示例运行。告警送达速度取决于节点负载和网络情况。",
+  timingNote: "时间来自一次示例运行。告警送达速度取决于 Node 负载和网络情况。",
   summary: {
     title: "从内核观察应用",
-    body: "同一节点上的容器共享内核，因此内核中的一个探针就能观察它们，无需给每个容器安装工具。Falco 把事件解析为字段，补上 Pod 名称，再匹配规则。命中后，它发出告警。Falcosidekick 根据配置决定通知谁，值班人员或 Talon 再决定如何响应。打开 shell 的请求通过了 API 服务器的所有检查，Falco 仍能发现它，因为启动程序总要经过内核。",
+    body: "同一 Node 上的容器共享内核，因此内核中的一个探针就能观察它们，无需给每个容器安装工具。Falco 把事件解析为字段，补上 Pod 名称，再匹配规则。命中后，它发出告警。Falcosidekick 根据配置决定通知谁，值班人员或 Talon 再决定如何响应。打开 shell 的请求通过了 API Server 的所有检查，Falco 仍能发现它，因为启动程序总要经过内核。",
     facts: [
       ["检测路径", "跟踪点 → 探针 → 环形缓冲区 → 规则 → 告警"],
       ["预防措施", "RBAC · 准入检查 · seccomp · 只读根文件系统"],

@@ -15,7 +15,7 @@ export const imagePull: Lesson = {
   category: "node",
   seo: {
     title: "Kubernetes 如何拉取容器镜像",
-    description: "跟着 containerd 解析镜像标签，只下载节点上缺少的镜像层并解包，看看为什么在同一台 Kubernetes 节点上再次拉取会快得多。",
+    description: "跟着 containerd 解析镜像标签，只下载 Node 上缺少的镜像层并解包，看看为什么在同一台 Kubernetes Node 上再次拉取会快得多。",
   },
   actors: ["cp", "node2"],
   pods: { node1: ["other", "v1"], node2: ["other", "v1", "v1"] },
@@ -113,14 +113,14 @@ export const imagePull: Lesson = {
           info: "GET /v2/shop/web/blobs/sha256:e19d70… · 4a90cc…",
           frame: [layer("Ethernet", "MAC 地址", 14), layer("IPv4", "10.0.1.12 → 203.0.113.20", 20), layer("TCP", "49822 → 443 [TLS]", 40), layer("HTTP/2", "两条流 · 正文用 gzip 压缩", 24)],
           decoded: [sec("下载内容", [["e19d70…", "6.1 MB · 收到后已校验", true], ["4a90cc…", "0.2 KB · 已校验"], ["并发下载流", "2 条流，共用一条 HTTP/2 连接并行下载"], ["校验不符时", "中止拉取并报错"]])],
-          note: "不同版本共用基础镜像，发布时就能省下不少流量。这里 36.1 MB 的操作系统层只在第一个 1.4.x Pod 到达节点时下载过一次。",
+          note: "不同版本共用基础镜像，发布时就能省下不少流量。这里 36.1 MB 的操作系统层只在第一个 1.4.x Pod 到达 Node 时下载过一次。",
         }),
       ],
     },
     {
       title: "解包",
       subtitle: "快照和删除标记",
-      body: "内容存储里的数据还不能直接当文件系统用。快照管理器把每个新层的 tar 包解到独立快照目录，叠在 1.4.2 已有的三层快照上。后续层里的 usr/local/.wh.tmp 是个删除标记（whiteout），表示构建镜像时删除了这个路径。解包时，它会隐藏下层的 usr/local/tmp。层的顺序也很重要，同一路径在第 1 层和第 5 层都有时，以第 5 层为准。",
+      body: "内容存储里的数据还不能直接当文件系统用。Snapshotter 把每个新层的 tar 包解到独立快照目录，叠在 1.4.2 已有的三层快照上。后续层里的 usr/local/.wh.tmp 是个删除标记（whiteout），表示构建镜像时删除了这个路径。解包时，它会隐藏下层的 usr/local/tmp。层的顺序也很重要，同一路径在第 1 层和第 5 层都有时，以第 5 层为准。",
       facts: [
         ["解包顺序", "在前 3 层上依次解开第 4、5 层"],
         ["删除标记", ".wh.<name> 隐藏下层的同名文件"],
@@ -134,7 +134,7 @@ export const imagePull: Lesson = {
           id: "pu7", at: 545, src: CONTAINERD, dst: SNAP, layer: "node", size: "6.1 MB", title: "解开镜像层", path: ["n2.containerd", "n2.containerd"],
           says: "两个新层各自解到独立目录，叠在已有的三层上面。",
           info: "解包 sha256:e19d70…、4a90cc… → 快照 207 至 208",
-          decoded: [sec("快照管理器（snapshotter）", [["解包", "第 4 至 5 层 → 快照 207 至 208"], ["复用的内容", "快照 204 至 206 · 来自 1.4.2 的前 3 层", true], ["冲突", "后面的层覆盖前面的层"], ["删除标记（whiteout）", "usr/local/.wh.tmp 隐藏旧目录"], ["挂载预览", "OverlayFS 的只读下层目录（下节课中的 rootfs）"]])],
+          decoded: [sec("Snapshotter", [["解包", "第 4 至 5 层 → 快照 207 至 208"], ["复用的内容", "快照 204 至 206 · 来自 1.4.2 的前 3 层", true], ["冲突", "后面的层覆盖前面的层"], ["删除标记（whiteout）", "usr/local/.wh.tmp 隐藏旧目录"], ["挂载预览", "OverlayFS 的只读下层目录（下节课中的 rootfs）"]])],
         }),
         ev({
           id: "pu8", at: 640, src: CONTAINERD, dst: KUBELET, layer: "node", size: "0.3 KB", title: "镜像就绪", path: ["n2.containerd", "n2.kubelet"],
@@ -147,12 +147,12 @@ export const imagePull: Lesson = {
     {
       title: "再次拉取",
       subtitle: "镜像层下载量为零",
-      body: `同一节点再拉一次相同的标签，比如容器重启时配置了 imagePullPolicy: Always，这次要做的事就很少了。containerd 重新获取清单，确认标签当前指向什么。摘要和本地内容存储一致，所有镜像层都能跳过，几十毫秒就返回了。回滚时也是同样的道理，1.4.2 的各层都还在。`,
+      body: `同一 Node 再拉一次相同的标签，比如容器重启时配置了 imagePullPolicy: Always，这次要做的事就很少了。containerd 重新获取清单，确认标签当前指向什么。摘要和本地内容存储一致，所有镜像层都能跳过，几十毫秒就返回了。回滚时也是同样的道理，1.4.2 的各层都还在。`,
       facts: [
         ["重新获取", "仅清单 · 2.1 KB"],
         ["下载层数", "0"],
         ["耗时", "约 55 ms"],
-        ["对滚动更新的影响", "这个节点上临时增开的 Pod 无需下载镜像层"],
+        ["对滚动更新的影响", "这个 Node 上临时增开的 Pod 无需下载镜像层"],
       ],
       view: "node2",
       focus: ["n2.kubelet", "n2.containerd"],

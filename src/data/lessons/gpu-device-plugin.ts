@@ -33,7 +33,7 @@ export const gpuDevicePlugin: Lesson = {
   category: "node",
   seo: {
     title: "Kubernetes 如何为 Pod 分配 GPU",
-    description: "从 NVIDIA 设备插件向 kubelet 注册和公布 nvidia.com/gpu，到调度器选节点，再看 CDI 如何让容器使用 GPU。",
+    description: "从 NVIDIA 设备插件向 kubelet 注册和公布 nvidia.com/gpu，到 Scheduler 选 Node，再看 CDI 如何让容器使用 GPU。",
   },
   actors: ["you", "cp", "node1", "node2", "gpu-plugin-ds"],
   opens: { node2: "gpu" },
@@ -50,7 +50,7 @@ export const gpuDevicePlugin: Lesson = {
     [GPU]: "GPU", "NVIDIA driver": "GPU",
   },
   overview: {
-    body: "Kubernetes 会自己统计 CPU 和内存，但它并不了解 GPU 的具体用法。要支持这类硬件，需要在节点上运行设备插件，由它告诉 kubelet 有哪些设备、如何交给容器使用。node-2 有一张 NVIDIA L4。我们从驱动程序出发，经过设备插件和调度器，最后在申请了 nvidia.com/gpu: 1 的 Pod 内运行 nvidia-smi，看看这张卡。",
+    body: "Kubernetes 会自己统计 CPU 和内存，但它并不了解 GPU 的具体用法。要支持这类硬件，需要在 Node 上运行设备插件，由它告诉 kubelet 有哪些设备、如何交给容器使用。node-2 有一张 NVIDIA L4。我们从驱动程序出发，经过设备插件和 Scheduler，最后在申请了 nvidia.com/gpu: 1 的 Pod 内运行 nvidia-smi，看看这张卡。",
     facts: [
       ["GPU", "NVIDIA L4 · 24 GB · 位于 node-2"],
       ["资源名", "nvidia.com/gpu · 本例按整卡分配"],
@@ -61,11 +61,11 @@ export const gpuDevicePlugin: Lesson = {
   steps: [
     {
       title: "GPU Operator",
-      subtitle: "把一组 DaemonSet 部署到有卡的节点",
-      body: "在 Pod 能使用 GPU 之前，node-2 上必须准备好 NVIDIA 内核驱动、支持把 GPU 加入容器的运行时和设备插件。NVIDIA GPU Operator 通过一组 DaemonSet 安装这些组件。首先要找出哪些节点有 GPU。Node Feature Discovery 扫描每个节点的 PCI 设备，发现 node-2 上有厂商编号为 10de 的卡，也就是 NVIDIA 的设备，于是给节点打上标签。Operator 根据标签选择节点，因此 node-1 上不会运行这些 GPU 组件。",
+      subtitle: "把一组 DaemonSet 部署到有卡的 Node",
+      body: "在 Pod 能使用 GPU 之前，node-2 上必须准备好 NVIDIA 内核驱动、支持把 GPU 加入容器的运行时和设备插件。NVIDIA GPU Operator 通过一组 DaemonSet 安装这些组件。首先要找出哪些 Node 有 GPU。Node Feature Discovery 扫描每个 Node 的 PCI 设备，发现 node-2 上有厂商编号为 10de 的卡，也就是 NVIDIA 的设备，于是给 Node 打上标签。Operator 根据标签选择 Node，因此 node-1 上不会运行这些 GPU 组件。",
       facts: [
         ["安装", "helm install gpu-operator -n gpu-operator"],
-        ["识别 GPU", "PCI 厂商编号 10de · 节点标签"],
+        ["识别 GPU", "PCI 厂商编号 10de · Node 标签"],
         ["node-2 上", "驱动 · 工具包 · 设备插件 · GFD · DCGM exporter"],
         ["node-1 上", "没有 GPU，无需安装"],
       ],
@@ -77,13 +77,13 @@ export const gpuDevicePlugin: Lesson = {
           says: "你通过 Helm Chart 安装了 GPU Operator。",
           info: "helm install --wait gpu-operator -n gpu-operator --create-namespace nvidia/gpu-operator --version=v26.7.3",
           decoded: [
-            sec("Chart 创建的资源", [["Deployment", "gpu-operator · Operator 自身", true], ["DaemonSet", "node-feature-discovery 工作进程 · 每节点一个"], ["ClusterPolicy", "cluster-policy · 指定安装哪些部分以及如何安装"]]),
+            sec("Chart 创建的资源", [["Deployment", "gpu-operator · Operator 自身", true], ["DaemonSet", "node-feature-discovery 工作进程 · 每个 Node 一个"], ["ClusterPolicy", "cluster-policy · 指定安装哪些部分以及如何安装"]]),
             sec("ClusterPolicy 默认值", [["driver.enabled", "true · 在容器中安装驱动"], ["toolkit.enabled", "true"], ["devicePlugin.enabled", "true"], ["cdi.enabled", "true · 从 v25.10.0 起的默认值"]]),
           ],
         }),
         ev({
-          id: "gp2", at: 6000, src: NFD, dst: API, layer: "api", size: "1.8 KB", title: "标记 GPU 节点", path: ["node2", "api"],
-          says: "node-2 上的 Node Feature Discovery 在 PCI 总线上发现 NVIDIA 显卡，给节点打上标签。",
+          id: "gp2", at: 6000, src: NFD, dst: API, layer: "api", size: "1.8 KB", title: "标记 GPU Node", path: ["node2", "api"],
+          says: "node-2 上的 Node Feature Discovery 在 PCI 总线上发现 NVIDIA 显卡，给 Node 打上标签。",
           info: "PATCH /api/v1/nodes/node-2  labels feature.node.kubernetes.io/pci-10de.present=true",
           decoded: [
             sec("node-2 的标签", [["feature.node.kubernetes.io/pci-10de.present", "true", true], ["10de", "NVIDIA 的 PCI 厂商 ID"]]),
@@ -91,28 +91,28 @@ export const gpuDevicePlugin: Lesson = {
           ],
         }),
         ev({
-          id: "gp3", at: 9000, src: OPERATOR, dst: API, layer: "api", size: "24 KB", title: "为 GPU 节点创建 DaemonSet", path: ["api", "api"],
-          says: "Operator 把 node-2 标为 GPU 节点，再为每个组件创建一个匹配该标签的 DaemonSet。",
+          id: "gp3", at: 9000, src: OPERATOR, dst: API, layer: "api", size: "24 KB", title: "为 GPU Node 创建 DaemonSet", path: ["api", "api"],
+          says: "Operator 把 node-2 标为 GPU Node，再为每个组件创建一个匹配该标签的 DaemonSet。",
           info: "POST …/namespaces/gpu-operator/daemonsets × 6",
           res: { "gpu-plugin-ds": card("DaemonSet · 0/1 就绪", "creating") },
           decoded: [
             sec("node-2 的标签", [["nvidia.com/gpu.present", "true", true]]),
             sec("DaemonSet 列表", [["nvidia-driver-daemonset", "加载内核驱动"], ["nvidia-container-toolkit-daemonset", "为 containerd 配置 GPU 支持"], ["nvidia-device-plugin-daemonset", "向 kubelet 报告 GPU", true], ["gpu-feature-discovery", "用标签标明型号、显存和驱动"], ["nvidia-dcgm-exporter", "供 Prometheus 采集的 GPU 指标"], ["nvidia-operator-validator", "检查各组件是否正常运行"]]),
-            sec("节点选择器", [["匹配", "仅 node-2"]]),
+            sec("Node 选择器", [["匹配", "仅 node-2"]]),
           ],
         }),
         ev({
           id: "gp4", at: 9400, src: KCM, dst: API, layer: "control", size: "4.1 KB", title: "给 node-2 创建 Pod", path: ["kcm", "api"],
-          says: "DaemonSet 控制器在 node-2 上为每个组件创建一个 Pod，node-1 上没有这些 Pod。",
+          says: "DaemonSet Controller 在 node-2 上为每个组件创建一个 Pod，node-1 上没有这些 Pod。",
           info: "POST …/pods  nvidia-device-plugin-daemonset-8zk2q · nodeName node-2",
           pods: { node2: ["other", "v1", "starting"] },
-          decoded: [sec("DaemonSet 控制器", [["期望数量", "1 · 符合选择器的节点数"], ["node-2", "每个 DaemonSet 的一个 Pod", true], ["node-1", "无"], ["调度方式", "根据节点名设置节点亲和性"]])],
+          decoded: [sec("DaemonSet Controller", [["期望数量", "1 · 符合选择器的 Node 数"], ["node-2", "每个 DaemonSet 的一个 Pod", true], ["node-1", "无"], ["调度方式", "根据 Node 名设置 Node 亲和性"]])],
         }),
         ev({
           id: "gp5", at: 9800, src: API, dst: KUBELET, layer: "control", size: "4.1 KB", title: "kubelet 发现新 Pod", path: ["api", "node2"],
           says: "node-2 的 kubelet 通过 watch 发现新 Pod，开始启动它们。最先启动的是驱动。",
           info: "WATCH ADDED Pod nvidia-driver-daemonset-r7d4m · nodeName=node-2",
-          decoded: [sec("node-2 上的执行顺序", [["首先", "驱动", true], ["接下来", "容器工具包"], ["最后", "设备插件、GFD、DCGM 导出器"], ["实现方式", "每个 Pod 的初始化容器都要等前一个组件就绪"]])],
+          decoded: [sec("node-2 上的执行顺序", [["首先", "驱动", true], ["接下来", "容器工具包"], ["最后", "设备插件、GFD、DCGM 导出器"], ["实现方式", "每个 Pod 的 Init Container 都要等前一个组件就绪"]])],
         }),
       ],
     },
@@ -138,7 +138,7 @@ export const gpuDevicePlugin: Lesson = {
             sec("设备文件", [["/dev/nvidia0", "第一块 GPU", true], ["/dev/nvidiactl", "驱动的控制文件"], ["/dev/nvidia-uvm", "统一内存"]]),
             sec("一并安装到宿主机的组件", [["库", "libcuda.so · libnvidia-ml.so"], ["工具", "nvidia-smi"]]),
           ],
-          note: "驱动容器为 node-2 的内核构建模块，或使用预编译的模块。这可能需要几分钟。许多托管 GPU 节点的系统镜像已带驱动，这时可以设置 driver.enabled=false。",
+          note: "驱动容器为 node-2 的内核构建模块，或使用预编译的模块。这可能需要几分钟。许多托管 GPU Node 的系统镜像已带驱动，这时可以设置 driver.enabled=false。",
         }),
         ev({
           id: "gp7", at: 120000, src: TOOLKIT, dst: CONTAINERD, layer: "node", size: "2.2 KB", title: "让 containerd 支持 CDI", path: ["gp.containerd", "gp.containerd"],
@@ -203,7 +203,7 @@ export const gpuDevicePlugin: Lesson = {
     {
       title: "公布资源",
       subtitle: "Node 状态里多了一种资源",
-      body: "kubelet 发起 ListAndWatch 调用，保持数据流打开。插件发来设备列表，一张 GPU，状态 Healthy。kubelet 现在知道 node-2 有一个 nvidia.com/gpu，就把它和 CPU、内存一起写入 Node 状态。调度器通过这个资源字段只看到一个名称和一个整数。这类扩展资源不能拆成小数，也不能超额分配。Pod 在 limits 下申请它们。",
+      body: "kubelet 发起 ListAndWatch 调用，保持数据流打开。插件发来设备列表，一张 GPU，状态 Healthy。kubelet 现在知道 node-2 有一个 nvidia.com/gpu，就把它和 CPU、内存一起写入 Node 状态。Scheduler 通过这个资源字段只看到一个名称和一个整数。这类扩展资源不能拆成小数，也不能超额分配。Pod 在 limits 下申请它们。",
       facts: [
         ["容量 capacity", "nvidia.com/gpu: 1"],
         ["可分配量 allocatable", "nvidia.com/gpu: 1"],
@@ -223,10 +223,10 @@ export const gpuDevicePlugin: Lesson = {
           id: "gp13", at: 150430, src: PLUGIN, dst: KUBELET, layer: "control", size: "0.1 KB", title: "一张健康的 GPU", path: ["gp.plugin", "gp.kubelet"],
           says: "数据流里的第一条消息显示一个设备，状态为 Healthy。",
           info: `ListAndWatchResponse devices=[${UUID} Healthy]`,
-          decoded: [sec("设备", [["ID", UUID, true], ["健康状况", "Healthy"], ["拓扑", "NUMA 节点 0"]])],
+          decoded: [sec("设备", [["ID", UUID, true], ["健康状况", "Healthy"], ["拓扑", "NUMA Node 0"]])],
         }),
         ev({
-          id: "gp14", at: 151000, src: KUBELET, dst: API, layer: "api", size: "1.2 KB", title: "节点新增资源", path: ["gp.kubelet", "gp.api"],
+          id: "gp14", at: 151000, src: KUBELET, dst: API, layer: "api", size: "1.2 KB", title: "Node 新增资源", path: ["gp.kubelet", "gp.api"],
           says: "kubelet 把 nvidia.com/gpu 写进 node-2 的 capacity 和 allocatable。",
           info: "PATCH /api/v1/nodes/node-2/status",
           res: { "gpu-plugin-ds": card("DaemonSet · 1/1 就绪", "active") },
@@ -234,14 +234,14 @@ export const gpuDevicePlugin: Lesson = {
             sec("node-2 状态", [["capacity.nvidia.com/gpu", "1", true], ["allocatable.nvidia.com/gpu", "1", true]]),
             sec("扩展资源的规则", [["数量", "整数"], ["超额分配", "不允许"], ["只指定 limits", "将请求量设为限制值"], ["同时指定两项", "两者必须相等"]]),
           ],
-          note: "gpu-feature-discovery 还会用节点标签补充数量以外的信息，例如 nvidia.com/gpu.product=NVIDIA-L4，Pod 可以用节点选择器指定型号。",
+          note: "gpu-feature-discovery 还会用 Node 标签补充数量以外的信息，例如 nvidia.com/gpu.product=NVIDIA-L4，Pod 可以用 Node 选择器指定型号。",
         }),
       ],
     },
     {
       title: "污点与调度",
-      subtitle: "让普通 Pod 避开 GPU 节点",
-      body: "GPU 节点成本高，你给它加上污点，避免普通 Pod 占用它。NoSchedule 只阻止新 Pod 调度过来，已经在 node-2 上运行的 web Pod 继续保留。接着你创建 llm，申请一张 GPU，并声明容忍这个污点。调度器的 NodeResourcesFit 过滤插件像检查其他资源一样比较 nvidia.com/gpu 的数量。node-1 没有 GPU，被排除。node-2 有一张空闲卡，llm 又能容忍它的污点，因此调度器把 llm 绑定到 node-2。",
+      subtitle: "让普通 Pod 避开 GPU Node",
+      body: "GPU Node 成本高，你给它加上污点，避免普通 Pod 占用它。NoSchedule 只阻止新 Pod 调度过来，已经在 node-2 上运行的 web Pod 继续保留。接着你创建 llm，申请一张 GPU，并声明容忍这个污点。Scheduler 的 NodeResourcesFit 过滤插件像检查其他资源一样比较 nvidia.com/gpu 的数量。node-1 没有 GPU，被排除。node-2 有一张空闲卡，llm 又能容忍它的污点，因此 Scheduler 把 llm 绑定到 node-2。",
       facts: [
         ["污点", "nvidia.com/gpu=present:NoSchedule"],
         ["Pod", "llm · limits nvidia.com/gpu: 1"],
@@ -254,11 +254,11 @@ export const gpuDevicePlugin: Lesson = {
       events: [
         ev({
           id: "gp15", at: 200000, src: "kubectl", dst: API, layer: "api", size: "0.3 KB", title: "给 node-2 加污点", path: ["you", "api"],
-          says: "你给 node-2 加上污点，使调度器只把能容忍这个污点的 Pod 放到这里。",
+          says: "你给 node-2 加上污点，使 Scheduler 只把能容忍这个污点的 Pod 放到这里。",
           info: "kubectl taint nodes node-2 nvidia.com/gpu=present:NoSchedule",
           decoded: [
             sec("node-2 的 spec", [["taints[0].key", "nvidia.com/gpu", true], ["taints[0].value", "present"], ["taints[0].effect", "NoSchedule"]]),
-            sec("节点上已有的 Pod", [["web-…-x2kqp", "保留 · NoSchedule 不驱逐已有 Pod"], ["GPU Operator 的 Pod", "容忍 nvidia.com/gpu 污点"]]),
+            sec("Node 上已有的 Pod", [["web-…-x2kqp", "保留 · NoSchedule 不驱逐已有 Pod"], ["GPU Operator 的 Pod", "容忍 nvidia.com/gpu 污点"]]),
           ],
           note: "在同时有其他节点池的 GKE 集群里，GPU 节点池会被打上同样的污点。ExtendedResourceToleration 准入插件会给申请 nvidia.com/gpu 的 Pod 自动加上对应的容忍度。",
         }),
@@ -273,7 +273,7 @@ export const gpuDevicePlugin: Lesson = {
           ],
         }),
         ev({
-          id: "gp17", at: 230050, src: SCHED, dst: SCHED, layer: "control", size: " - ", title: "过滤节点", path: ["sched", "sched"],
+          id: "gp17", at: 230050, src: SCHED, dst: SCHED, layer: "control", size: " - ", title: "过滤 Node", path: ["sched", "sched"],
           says: "node-1 没有 GPU，被过滤掉。node-2 有一张空闲卡，llm 能容忍它的污点。",
           info: "NodeResourcesFit · TaintToleration",
           decoded: [
@@ -284,7 +284,7 @@ export const gpuDevicePlugin: Lesson = {
         }),
         ev({
           id: "gp18", at: 230060, src: SCHED, dst: API, layer: "api", size: "0.3 KB", title: "绑定到 node-2", path: ["sched", "api"],
-          says: "调度器把 llm 绑定到 node-2。",
+          says: "Scheduler 把 llm 绑定到 node-2。",
           info: "POST …/pods/llm/binding · 目标 node-2",
           pods: { node2: ["other", "v1", "other", "starting"] },
           decoded: [sec("绑定", [["target.name", "node-2", true], ["具体哪块 GPU", "这里暂不选择，交给 kubelet 决定"]])],
@@ -294,7 +294,7 @@ export const gpuDevicePlugin: Lesson = {
     {
       title: "分配设备",
       subtitle: "kubelet 选择具体哪张卡",
-      body: "调度器只统计数量，llm 具体用哪张卡由 node-2 决定。启动 Pod 容器前，kubelet 的设备管理器要选出一张空闲、健康的卡。它先询问插件推荐哪些设备，再带着选好的设备 ID 调用 Allocate。插件告诉它怎样让容器使用 GPU，本例返回的是一个 CDI 设备名。kubelet 把分配结果写进检查点文件，即使重启，也知道这张卡已被占用。",
+      body: "Scheduler 只统计数量，llm 具体用哪张卡由 node-2 决定。启动 Pod 容器前，kubelet 的设备管理器要选出一张空闲、健康的卡。它先询问插件推荐哪些设备，再带着选好的设备 ID 调用 Allocate。插件告诉它怎样让容器使用 GPU，本例返回的是一个 CDI 设备名。kubelet 把分配结果写进检查点文件，即使重启，也知道这张卡已被占用。",
       facts: [
         ["选中设备", UUID],
         ["返回结果", "一个 CDI 设备名"],
@@ -314,7 +314,7 @@ export const gpuDevicePlugin: Lesson = {
           id: "gp20", at: 230110, src: KUBELET, dst: PLUGIN, layer: "control", size: " - ", title: "查询首选分配方案", path: ["gp.kubelet", "gp.plugin"],
           says: "有多张空闲 GPU 时，GetPreferredAllocation 可以让插件推荐拓扑位置相近的卡给同一 Pod。这里只有一张。",
           info: `available=[${UUID}] size=1`,
-          decoded: [sec("分配偏好", [["可用设备", "1 个设备"], ["首选设备", UUID, true], ["何时起作用", "节点有多块 GPU，且一个 Pod 申请多块 GPU 时"]])],
+          decoded: [sec("分配偏好", [["可用设备", "1 个设备"], ["首选设备", UUID, true], ["何时起作用", "Node 有多块 GPU，且一个 Pod 申请多块 GPU 时"]])],
         }),
         ev({
           id: "gp21", at: 230120, src: KUBELET, dst: PLUGIN, layer: "control", size: " - ", title: "调用 Allocate", path: ["gp.kubelet", "gp.plugin"],
@@ -342,7 +342,7 @@ export const gpuDevicePlugin: Lesson = {
     {
       title: "放进容器",
       subtitle: "CDI 加入设备文件和驱动库",
-      body: "沙箱建好、镜像拉取完成后，kubelet 调用 containerd 的 CreateContainer，附上 CDI 设备名。containerd 在 /var/run/cdi 查到该名称，按规格把设备文件放进容器，配置设备 cgroup 允许访问，再挂载宿主机上的驱动库。镜像自带 CUDA，驱动则来自节点。nvidia-smi 启动，通过 /dev/nvidia0 访问显卡，输出 L4 的信息。",
+      body: "沙箱建好、镜像拉取完成后，kubelet 调用 containerd 的 CreateContainer，附上 CDI 设备名。containerd 在 /var/run/cdi 查到该名称，按规格把设备文件放进容器，配置设备 cgroup 允许访问，再挂载宿主机上的驱动库。镜像自带 CUDA，驱动则来自 Node。nvidia-smi 启动，通过 /dev/nvidia0 访问显卡，输出 L4 的信息。",
       facts: [
         ["CRI 字段", "ContainerConfig.CDIDevices"],
         ["加入设备", "/dev/nvidia0 · /dev/nvidiactl · /dev/nvidia-uvm"],
@@ -380,7 +380,7 @@ export const gpuDevicePlugin: Lesson = {
           says: "nvidia-smi 打开 /dev/nvidiactl 和 /dev/nvidia0，驱动返回显卡信息。",
           info: "NVIDIA L4 · Driver Version: 580.95.05 · CUDA Version: 13.0",
           decoded: [sec("输出", [["GPU 0", "NVIDIA L4", true], ["驱动", "580.95.05"], ["CUDA 版本", "13.0 · 这个驱动支持的最高版本"], ["进程", "暂无"]])],
-          note: "如果镜像使用的 CUDA 版本超出驱动支持范围，容器可能正常启动，第一次调用 CUDA 时才报 cudaErrorInsufficientDriver。支持范围由节点驱动决定。",
+          note: "如果镜像使用的 CUDA 版本超出驱动支持范围，容器可能正常启动，第一次调用 CUDA 时才报 cudaErrorInsufficientDriver。支持范围由 Node 驱动决定。",
         }),
         ev({
           id: "gp28", at: 237500, src: KUBELET, dst: API, layer: "api", size: "1.3 KB", title: "上报 Running", path: ["gp.kubelet", "gp.api"],
@@ -411,7 +411,7 @@ export const gpuDevicePlugin: Lesson = {
         }),
         ev({
           id: "gp30", at: 300060, src: SCHED, dst: API, layer: "drop", size: "0.4 KB", title: "没有空闲 GPU", path: ["sched", "api"],
-          says: "两个节点都没有空闲 GPU，llm-2 只能保持 Pending。",
+          says: "两个 Node 都没有空闲 GPU，llm-2 只能保持 Pending。",
           info: "PodScheduled=False · Unschedulable",
           decoded: [
             sec("状况", [["原因", "Unschedulable"], ["message", "0/2 nodes are available: 2 Insufficient nvidia.com/gpu.", true]]),
@@ -426,7 +426,7 @@ export const gpuDevicePlugin: Lesson = {
     {
       title: "GPU 发生故障",
       subtitle: "状态变为 Unhealthy，可分配量下降",
-      body: "插件一直监听驱动报告的严重错误，也就是 Xid 错误。一小时后，显卡从 PCI 总线上脱离，驱动报告 Xid 79。插件把该设备标为 Unhealthy，通过一直打开的 ListAndWatch 数据流发来新列表。kubelet 把 allocatable 降为 0，capacity 仍为 1。调度器不会再把新 Pod 分给这张卡。llm 仍保有原来的分配记录，下次访问 GPU 时就会崩溃。",
+      body: "插件一直监听驱动报告的严重错误，也就是 Xid 错误。一小时后，显卡从 PCI 总线上脱离，驱动报告 Xid 79。插件把该设备标为 Unhealthy，通过一直打开的 ListAndWatch 数据流发来新列表。kubelet 把 allocatable 降为 0，capacity 仍为 1。Scheduler 不会再把新 Pod 分给这张卡。llm 仍保有原来的分配记录，下次访问 GPU 时就会崩溃。",
       facts: [
         ["错误", "Xid 79 · GPU 已从总线脱离"],
         ["默认忽略", "Xid 13、31、32、43、45、68、69 · 应用相关错误"],
@@ -447,11 +447,11 @@ export const gpuDevicePlugin: Lesson = {
           says: "已打开的数据流上收到新消息，同一张 GPU 现在是 Unhealthy。",
           info: `ListAndWatchResponse devices=[${UUID} Unhealthy]`,
           decoded: [sec("设备", [["ID", UUID], ["健康状况", "Healthy → Unhealthy", true]])],
-          note: "本例中的插件不会自动把设备重新标为 Healthy。它会保持 Unhealthy，通常要等修好节点后再重启插件。",
+          note: "本例中的插件不会自动把设备重新标为 Healthy。它会保持 Unhealthy，通常要等修好 Node 后再重启插件。",
         }),
         ev({
           id: "gp33", at: 3900500, src: KUBELET, dst: API, layer: "api", size: "1.2 KB", title: "可分配量降为 0", path: ["gp.kubelet", "gp.api"],
-          says: "kubelet 将 node-2 可分配的 GPU 数量降为 0，调度器不再把新的 GPU Pod 放到这里。",
+          says: "kubelet 将 node-2 可分配的 GPU 数量降为 0，Scheduler 不再把新的 GPU Pod 放到这里。",
           info: "PATCH /api/v1/nodes/node-2/status",
           decoded: [
             sec("node-2 状态", [["capacity.nvidia.com/gpu", "1 · 没有变化"], ["allocatable.nvidia.com/gpu", "1 → 0", true]]),
@@ -473,12 +473,12 @@ export const gpuDevicePlugin: Lesson = {
   timingNote: "时间来自一次示例运行。需要现场构建内核模块时，驱动安装会更久。拉取镜像的时间取决于镜像大小，CUDA 镜像往往有几 GB。",
   summary: {
     title: "一个名称，一个数字",
-    body: "对调度器来说，GPU 扩展资源是一个名称和一个数字。驱动和工具包让节点能使用显卡，设备插件通过 Unix 套接字注册，在持续的数据流上报告设备，最终 Node 上就有了 nvidia.com/gpu。调度器比较数量，kubelet 选择具体设备，再询问插件怎样交给容器。CDI 告诉 containerd 需要加入哪些设备文件和驱动库。在整卡计数之外，还可以考虑共享、切分和按属性申领。",
+    body: "对 Scheduler 来说，GPU 扩展资源是一个名称和一个数字。驱动和工具包让 Node 能使用显卡，设备插件通过 Unix 套接字注册，在持续的数据流上报告设备，最终 Node 上就有了 nvidia.com/gpu。Scheduler 比较数量，kubelet 选择具体设备，再询问插件怎样交给容器。CDI 告诉 containerd 需要加入哪些设备文件和驱动库。在整卡计数之外，还可以考虑共享、切分和按属性申领。",
     facts: [
       ["插件 API", "Register · ListAndWatch · Allocate"],
-      ["调度器看到", "nvidia.com/gpu: 1 · 资源数量"],
+      ["Scheduler 看到", "nvidia.com/gpu: 1 · 资源数量"],
       ["容器获得", "通过 CDI 加入设备文件和宿主机驱动库"],
-      ["下一课", "列出与监听资源"],
+      ["下一课", "List 和 Watch"],
     ],
   },
 }

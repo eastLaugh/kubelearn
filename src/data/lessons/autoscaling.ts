@@ -14,7 +14,7 @@ export const autoscaling: Lesson = {
   category: "app",
   seo: {
     title: "Kubernetes 的 HPA 如何决定副本数",
-    description: "从 cAdvisor 到 metrics-server，跟着 CPU 指标进入水平 Pod 自动扩缩器，看它怎样算出需要多少副本并触发扩容。",
+    description: "从 cAdvisor 到 metrics-server，跟着 CPU 指标进入 HPA，看它怎样算出需要多少副本并触发扩容。",
   },
   actors: ["you", "cp", "node1", "node2", "web-hpa", "web-deploy", "web-rs"],
   pods: { node1: ["other", "v1"], node2: ["other", "v1", "v1"] },
@@ -28,7 +28,7 @@ export const autoscaling: Lesson = {
     "kubelet · node-1": "node-1", "kubelet · node-2": "node-2",
   },
   overview: {
-    body: "促销活动让 web 服务的流量翻倍，CPU 用量上升。水平 Pod 自动扩缩器（HPA）算出需要的副本数，新的 Pod 随之出现。不过在 HPA 作出决定前，得先有人统计每个 Pod 用了多少 CPU。我们从各节点 kubelet 内置的 cAdvisor 讲起，看看这些数据最后怎样变成一道除法题。",
+    body: "促销活动让 web 服务的流量翻倍，CPU 用量上升。Horizontal Pod Autoscaler（HPA） 算出需要的副本数，新的 Pod 随之出现。不过在 HPA 作出决定前，得先有人统计每个 Pod 用了多少 CPU。我们从各 Node kubelet 内置的 cAdvisor 讲起，看看这些数据最后怎样变成一道除法题。",
     facts: [
       ["触发条件", "每个 Pod 申请 500m CPU，实际用了 600m"],
       ["目标", "请求量的 60%"],
@@ -40,9 +40,9 @@ export const autoscaling: Lesson = {
     {
       title: "数据从哪来",
       subtitle: "从 cAdvisor 到 metrics-server",
-      body: "Pod 的 CPU 用量分散记录在各节点的 /sys/fs/cgroup 下。每个 kubelet 内置的 cAdvisor 读取本机 cgroup 计数器，kubelet 再通过 /metrics/resource 接口提供这些数字。集群插件 metrics-server 每 15 秒抓取一次所有节点上的这个接口，通过 API 服务器的聚合层，把结果以额外的 API 组 metrics.k8s.io 提供出来。",
+      body: "Pod 的 CPU 用量分散记录在各 Node 的 /sys/fs/cgroup 下。每个 kubelet 内置的 cAdvisor 读取本机 cgroup 计数器，kubelet 再通过 /metrics/resource 接口提供这些数字。集群插件 metrics-server 每 15 秒抓取一次所有 Node 上的这个接口，通过 API Server 的聚合层，把结果以额外的 API 组 metrics.k8s.io 提供出来。",
       facts: [
-        ["读取", "各节点的 cgroup 计数器"],
+        ["读取", "各 Node 的 cgroup 计数器"],
         ["抓取", "kubelet 的 /metrics/resource · 每 15 秒"],
         ["提供方式", "通过聚合层提供 metrics.k8s.io"],
         ["延迟", "指标通常反映约 15 到 45 秒前的状态"],
@@ -52,7 +52,7 @@ export const autoscaling: Lesson = {
       events: [
         ev({
           id: "hp1", at: 0, src: "kubelet · node-1", dst: MS, layer: "control", size: "38 KB", title: "采集 node-1", path: ["node1", "api"],
-          says: "metrics-server 向各节点的 kubelet 拉取本机 Pod 的资源指标。",
+          says: "metrics-server 向各 Node 的 kubelet 拉取本机 Pod 的资源指标。",
           info: "GET https://10.0.1.11:10250/metrics/resource",
           decoded: [sec("抓取资源指标", [["来源", "kubelet 内的 cAdvisor"], ["每个 Pod", "CPU 使用量（累计秒数）与内存工作集"], ["间隔", "15 s", true]])],
         }),
@@ -64,7 +64,7 @@ export const autoscaling: Lesson = {
         }),
         ev({
           id: "hp3", at: 100, src: MS, dst: API, layer: "api", size: "1.8 KB", title: "发布指标", path: ["api", "api"],
-          says: "汇总后的指标和其他资源一样，可以通过 API 服务器查询。",
+          says: "汇总后的指标和其他资源一样，可以通过 API Server 查询。",
           info: "GET /apis/metrics.k8s.io/v1beta1/namespaces/default/pods",
           decoded: [sec("聚合层", [["APIService", "v1beta1.metrics.k8s.io → metrics-server"], ["后端", "在内存中，不写入 etcd"], ["使用方", "HPA, kubectl top"]])],
         }),
@@ -73,7 +73,7 @@ export const autoscaling: Lesson = {
     {
       title: "计算副本数",
       subtitle: "相除后向上取整",
-      body: `HPA 控制器读取 HPA 对象中的 CPU 目标利用率 60%，再取最新指标。每个 Pod 实际使用 600m，申请了 500m，利用率就是 120%。期望副本数等于当前副本数乘以当前利用率，再除以目标利用率，结果向上取整。这里是 3 × 120 / 60 = 6。关键是利用率的分母来自 requests。如果缺少 CPU 请求量，就无法算出对应的利用率，也就无法据此正确扩缩容。`,
+      body: `HPA Controller 读取 HPA 对象中的 CPU 目标利用率 60%，再取最新指标。每个 Pod 实际使用 600m，申请了 500m，利用率就是 120%。期望副本数等于当前副本数乘以当前利用率，再除以目标利用率，结果向上取整。这里是 3 × 120 / 60 = 6。关键是利用率的分母来自 requests。如果缺少 CPU 请求量，就无法算出对应的利用率，也就无法据此正确扩缩容。`,
       facts: [
         ["用量", "平均每个 Pod 600m"],
         ["请求量", "500m → 利用率 120%"],
@@ -96,7 +96,7 @@ export const autoscaling: Lesson = {
     {
       title: "执行扩容",
       subtitle: "修改副本数，其他组件接手",
-      body: `HPA 能调整的是一个数字。它向 web 这个 Deployment 提交补丁，把副本数从 3 改为 6。后面的步骤我们都见过。Deployment 控制器扩大 ReplicaSet，ReplicaSet 创建三个 Pod，调度器把两个放到 node-1，一个放到 node-2，再由各自的 kubelet 启动。HPA 不直接创建或调度 Pod，它只需要写入目标副本数。`,
+      body: `HPA 能调整的是一个数字。它向 web 这个 Deployment 提交补丁，把副本数从 3 改为 6。后面的步骤我们都见过。Deployment Controller 调高 ReplicaSet 的副本数，ReplicaSet Controller 再创建 3 个 Pod，Scheduler 把两个放到 node-1，一个放到 node-2，再由各自的 kubelet 启动。HPA 不直接创建或调度 Pod，它只需要写入目标副本数。`,
       facts: [
         ["补丁", "spec.replicas 3 → 6"],
         ["后续动作", "Deployment → ReplicaSet → 3 个 Pod"],
@@ -116,8 +116,8 @@ export const autoscaling: Lesson = {
         }),
         ev({
           id: "hp6", at: 380, src: "deployment ctrl", dst: API, layer: "control", size: "2.3 KB", title: "三个新 Pod", path: ["web-deploy", "web-rs"],
-          says: "控制器依次响应变化，三个新 Pod 创建出来，调度器将它们分散放置。",
-          info: `PATCH …/replicasets/${RS} replicas=6 · 发送 3 次 POST 并绑定节点`,
+          says: "Controller 依次响应变化，三个新 Pod 创建出来，Scheduler 将它们分散放置。",
+          info: `PATCH …/replicasets/${RS} replicas=6 · 发送 3 次 POST 并绑定 Node`,
           res: { "web-rs": { kind: "replicaset", name: "ReplicaSet …d8b4", sub: "6 个 Pod · 3 个启动中" } },
           decoded: [sec("后续连锁变化", [["调整后的 ReplicaSet", "3 → 6"], ["已创建", "web-…-m8x4t, -q2k7v, -z9h3n"], ["调度位置", "node-1, node-1, node-2", true]])],
         }),
@@ -180,7 +180,7 @@ export const autoscaling: Lesson = {
             "web-rs": { kind: "replicaset", name: "ReplicaSet …d8b4", sub: "3/3 个 Pod" },
           },
           decoded: [sec("300 秒后", [["决策", "采用 3 个副本的建议"], ["已移除", "之前扩容时增加的 3 个 Pod", true], ["每次退出", "见优雅关闭那节课"]])],
-          note: "HPA 只能调整副本数，不能为集群增加机器。这里两台节点放得下六个 Pod。再扩下去如果超出节点容量，新 Pod 就会保持 Pending，等集群自动扩缩器添加节点，那是另一个独立的调谐循环。",
+          note: "HPA 只能调整副本数，不能为集群增加机器。这里两台 Node 放得下六个 Pod。再扩下去如果超出 Node 容量，新 Pod 就会保持 Pending，要等 Cluster Autoscaler 单独决定是否添加 Node。",
         }),
       ],
     },
@@ -193,8 +193,8 @@ export const autoscaling: Lesson = {
     { value: "t5", label: "夜间等待窗口结束后缩容", layer: "control", start: 120000, duration: 300300 },
   ],
   summary: {
-    title: "从指标采集到调谐",
-    body: "自动扩缩容把调谐循环用在了不断变化的 Pod CPU 用量上。采集组件把内核 cgroup 计数器转换成可以查询的 API 指标，HPA 用请求量计算利用率，代入公式并向上取整，最终只修改 Deployment 上的一个整数。创建 Pod、调度和更新端点，都由前几课介绍过的组件接手。",
+    title: "HPA 怎样算出副本数",
+    body: "HPA Controller 会反复检查 Pod 的 CPU 利用率，计算需要多少个副本。采集组件把内核 cgroup 计数器转换成可以查询的 API 指标，HPA 用请求量计算利用率，代入公式并向上取整，最终只修改 Deployment 上的一个整数。创建 Pod、调度和更新端点，都由前几课介绍过的组件接手。",
     facts: [
       ["调整对象", "一个整数 · spec.replicas"],
       ["为什么要设置 requests", "它是利用率的分母"],

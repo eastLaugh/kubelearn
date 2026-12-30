@@ -67,8 +67,8 @@ test("the sequence view draws one lane per component", async () => {
   const user = userEvent.setup()
   render(<App />)
   await user.click(screen.getByRole("radio", { name: "时序图" }))
-  expect(await screen.findByText("调度器")).toBeTruthy()
-  expect(screen.getByText("控制器")).toBeTruthy()
+  expect(await screen.findByText("Scheduler")).toBeTruthy()
+  expect(screen.getByText("Controller")).toBeTruthy()
 })
 
 test("the summary appears after the last step", () => {
@@ -87,7 +87,7 @@ test("the Lessons link opens a page that searches and filters every lesson", asy
   const lessonLinks = () => within(page).queryAllByRole("link").filter((a) => /^\/[^/]+$/.test(a.getAttribute("href")!))
   expect(lessonLinks()).toHaveLength(50)
 
-  await user.click(within(page).getByRole("radio", { name: /^控制平面/ }))
+  await user.click(within(page).getByRole("radio", { name: /^Control Plane/ }))
   expect(lessonLinks()).toHaveLength(13)
 
   await user.click(within(page).getByRole("radio", { name: /^全部/ }))
@@ -98,6 +98,22 @@ test("the Lessons link opens a page that searches and filters every lesson", asy
   await user.click(within(page).getByRole("link", { name: "集群内的 DNS" }))
   expect(within(details()).getByRole("heading", { name: "集群内的 DNS" })).toBeTruthy()
   expect(within(details()).getByRole("button", { name: /播放全部 6 步/ })).toBeTruthy()
+})
+
+test("a component can be found by its English label, Chinese name or process name", async () => {
+  const user = userEvent.setup()
+  window.history.replaceState(null, "", "/lessons")
+  render(<App />)
+  const input = screen.getByRole("searchbox")
+  for (const [query, step] of [
+    ["控制器管理器", 4], ["Controller Manager", 4], ["kube-controller-manager", 4],
+    ["调度器", 5], ["Scheduler", 5], ["kube-scheduler", 5],
+  ] as const) {
+    await user.clear(input)
+    await user.type(input, query)
+    const steps = screen.getByRole("list", { name: "《部署应用》中匹配的步骤" })
+    expect(within(steps).getAllByRole("link").map((link) => link.getAttribute("href"))).toContain(`/deploy-an-app/${step}`)
+  }
 })
 
 test("a search that matches nothing offers to clear the filters", async () => {
@@ -203,7 +219,7 @@ test("the Helm summary continues into the Chinese networking course", async () =
   window.history.replaceState(null, "", "/helm-install/summary")
   render(<App />)
   await user.click(within(details()).getByRole("button", { name: "下一课" }))
-  expect(within(details()).getByRole("heading", { name: "同一节点上的 Pod 如何通信" })).toBeTruthy()
+  expect(within(details()).getByRole("heading", { name: "同一 Node 上的 Pod 如何通信" })).toBeTruthy()
 })
 
 test("the logo goes home from a lesson", async () => {
@@ -219,7 +235,7 @@ test("the homepage scene draws the cluster's plates and no other level's", () =>
   window.history.replaceState(null, "", "/")
   const { container } = render(<App />)
   const names = [...container.querySelectorAll(".hero-art .floor-name")].map((n) => n.textContent)
-  expect(names).toEqual(["集群", "控制平面"])
+  expect(names).toEqual(["集群", "Control Plane"])
 })
 
 test("a question on the homepage opens the event that answers it, linked to its step", async () => {
@@ -240,7 +256,7 @@ test("a category on the homepage opens the lessons page filtered to it", async (
   await user.click(screen.getByRole("link", { name: "网络 10 节课" }))
   const page = await screen.findByRole("main", { name: "Kubernetes 课程" })
   expect(within(page).getByRole("radio", { name: /^网络/ }).getAttribute("aria-checked")).toBe("true")
-  expect(within(page).queryByRole("heading", { name: /^节点/ })).toBeNull()
+  expect(within(page).queryByRole("heading", { name: /^Node/ })).toBeNull()
 })
 
 test("an old #/ link still opens its step, and the address becomes a plain path", () => {

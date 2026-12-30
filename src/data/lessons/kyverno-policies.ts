@@ -32,7 +32,7 @@ export const kyvernoPolicies: Lesson = {
     helm: "kubectl",
   },
   overview: {
-    body: "RBAC 能决定谁可以创建 Deployment。至于 Deployment 里面用什么镜像、有哪些安全设置、是否指定了明确的版本标签，就要交给 Kyverno 这样的策略工具检查。Kyverno 以普通 Pod 的形式运行，API 服务器在保存对象前先询问它的意见。我们来看三条策略，分别负责检查、修改和创建对象，最后再看看 Kyverno 自己停机时会怎样。",
+    body: "RBAC 能决定谁可以创建 Deployment。至于 Deployment 里面用什么镜像、有哪些安全设置、是否指定了明确的版本标签，就要交给 Kyverno 这样的策略工具检查。Kyverno 以普通 Pod 的形式运行，API Server 在保存对象前先询问它的意见。我们来看三条策略，分别负责检查、修改和创建对象，最后再看看 Kyverno 自己停机时会怎样。",
     facts: [
       ["检查", "ValidatingPolicy · 允许、警告或拒绝"],
       ["修改", "MutatingPolicy · 在准入时返回补丁"],
@@ -44,9 +44,9 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "RBAC 管不到的地方",
       subtitle: "可以创建，但允许创建什么",
-      body: "同事部署了一个内部小应用 tools，镜像标签用的是 latest。明天这个标签可能指向另一个镜像，同一个 Deployment 的两个 Pod 就可能运行不同的代码。API 服务器检查请求者的身份，再确认他有权在这里创建 Deployment。两项都通过，对象就被保存，Pod 随后启动。没人检查镜像标签，因为 RBAC 关注的是谁对哪类资源执行什么操作。",
+      body: "同事部署了一个内部小应用 tools，镜像标签用的是 latest。明天这个标签可能指向另一个镜像，同一个 Deployment 的两个 Pod 就可能运行不同的代码。API Server 检查请求者的身份，再确认他有权在这里创建 Deployment。两项都通过，对象就被保存，Pod 随后启动。没人检查镜像标签，因为 RBAC 关注的是谁对哪类资源执行什么操作。",
       facts: [
-        ["RBAC 检查", "用户 · 操作 · 资源 · 命名空间"],
+        ["RBAC 检查", "用户 · 操作 · 资源 · Namespace"],
         ["RBAC 不检查", "对象内部的配置字段"],
         ["镜像", "registry.example.com/shop/tools:latest"],
         ["结果", "201 Created"],
@@ -62,9 +62,9 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky2", at: 3, src: API, dst: API, layer: "api", size: " - ", title: "RBAC 允许", path: ["api", "api"],
-          says: "同事有权在 default 命名空间中创建 Deployment。RBAC 只需要回答这个问题。",
+          says: "同事有权在 default Namespace 中创建 Deployment。RBAC 只需要回答这个问题。",
           info: "鉴权 · 在 default 中执行 create deployments.apps → 允许",
-          decoded: [sec("RBAC 权限判定", [["用户", "dana"], ["操作与资源", "create · deployments.apps"], ["命名空间", "default"], ["镜像标签", "这次鉴权不检查镜像标签", true], ["决策", "允许"]])],
+          decoded: [sec("RBAC 权限判定", [["用户", "dana"], ["操作与资源", "create · deployments.apps"], ["Namespace", "default"], ["镜像标签", "这次鉴权不检查镜像标签", true], ["决策", "允许"]])],
         }),
         ev({
           id: "ky3", at: 8, src: API, dst: "etcd", layer: "state", size: "1.4 KB", title: "保存成功", path: ["api", "etcd"],
@@ -84,12 +84,12 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "安装 Kyverno",
       subtitle: "四个普通的 Deployment",
-      body: "你用 Helm 安装 Kyverno。它向 API 添加自己的资源类型，在 kyverno 命名空间下创建四个 Deployment。准入控制器回答 API 服务器发来的问题，报告控制器扫描已有对象，后台控制器负责后续的对象创建和修改，清理控制器按计划删除对象。它们都是运行在普通节点上的 Pod，无需改动控制平面。现在还没添加策略，Kyverno 暂时没有要检查的内容。",
+      body: "你用 Helm 安装 Kyverno。它向 API 添加自己的资源类型，在 kyverno Namespace 下创建四个 Deployment。Admission Controller 回答 API Server 发来的问题，Reports Controller 扫描已有对象，Background Controller 负责后续的对象创建和修改，Cleanup Controller 按计划删除对象。它们都是运行在普通 Node 上的 Pod，无需改动 Control Plane。现在还没添加策略，Kyverno 暂时没有要检查的内容。",
       facts: [
-        ["准入控制器", "响应 Webhook · 必需组件"],
-        ["报告控制器", "扫描已有对象"],
-        ["后台控制器", "异步生成和修改对象"],
-        ["清理控制器", "按计划删除对象"],
+        ["Admission Controller", "响应 Webhook · 必需组件"],
+        ["Reports Controller", "扫描已有对象"],
+        ["Background Controller", "异步生成和修改对象"],
+        ["Cleanup Controller", "按计划删除对象"],
       ],
       view: "cluster",
       focus: ["you", "api", "node1", "node2"],
@@ -104,33 +104,33 @@ export const kyvernoPolicies: Lesson = {
           ],
         }),
         ev({
-          id: "ky6", at: 74000, src: API, dst: "kubelet · node-1", layer: "node", size: "6.8 KB", title: "准入控制器启动", path: ["api", "node1"],
-          says: "准入控制器在 node-1 上开始运行。",
+          id: "ky6", at: 74000, src: API, dst: "kubelet · node-1", layer: "node", size: "6.8 KB", title: "Admission Controller 启动", path: ["api", "node1"],
+          says: "Admission Controller 在 node-1 上开始运行。",
           info: "kyverno-admission-controller-…  Running · 1/1",
           pods: { node1: ["other", "v1", "other", "other"] },
           decoded: [
-            sec("准入控制器", [["监听地址", "HTTPS :9443"], ["Service", "kyverno-svc.kyverno.svc:443"], ["证书", "自签名证书，由 Kyverno 生成和续期"]]),
+            sec("Admission Controller", [["监听地址", "HTTPS :9443"], ["Service", "kyverno-svc.kyverno.svc:443"], ["证书", "自签名证书，由 Kyverno 生成和续期"]]),
           ],
         }),
         ev({
-          id: "ky7", at: 75000, src: API, dst: "kubelet · node-2", layer: "node", size: "14 KB", title: "其他三个控制器启动", path: ["api", "node2"],
-          says: "报告、后台和清理控制器在 node-2 上启动。",
+          id: "ky7", at: 75000, src: API, dst: "kubelet · node-2", layer: "node", size: "14 KB", title: "其他三个 Controller 启动", path: ["api", "node2"],
+          says: "Reports Controller、Background Controller 和 Cleanup Controller 在 node-2 上启动。",
           info: "reports, background, cleanup  Running · 1/1",
           pods: { node2: ["other", "v1", "v1", "other"] },
           decoded: [sec("在 node-2 上", [["kyverno-reports-controller", "Running"], ["kyverno-background-controller", "Running"], ["kyverno-cleanup-controller", "Running"]])],
-          note: "为了让图更容易看清，这三个控制器在 node-2 上合并画成一个 Pod。",
+          note: "为了让图更容易看清，这三个 Controller 在 node-2 上合并画成一个 Pod。",
         }),
       ],
     },
     {
       title: "写入 etcd 之前",
       subtitle: "Webhook 介入哪一步",
-      body: "进入 API 服务器。这里的写请求要经过一系列检查。先认证，请求者是谁？再授权，他能执行这个操作吗？然后是变更准入，对象需要修改吗？接着检查结构，字段是否合法？最后是验证准入，能否接受这个对象？全部通过后才能写入 etcd。两个准入环节都可以调用 Webhook，也就是集群里的一个 HTTPS 服务。Kyverno 从这里接入，顺序始终是先修改，再检查修改后的结果。",
+      body: "进入 API Server。这里的写请求要经过一系列检查。先认证，请求者是谁？再授权，他能执行这个操作吗？然后是变更准入，对象需要修改吗？接着检查结构，字段是否合法？最后是验证准入，能否接受这个对象？全部通过后才能写入 etcd。两个准入环节都可以调用 Webhook，也就是集群里的一个 HTTPS 服务。Kyverno 从这里接入，顺序始终是先修改，再检查修改后的结果。",
       facts: [
         ["顺序", "认证 → 授权 → 修改 → 结构校验 → 验证 → etcd"],
         ["读请求", "get、list 和 watch 跳过准入环节"],
         ["任一环节拒绝", "请求停止，对象不会保存"],
-        ["Webhook", "API 服务器发起 HTTPS 请求并等待应答"],
+        ["Webhook", "API Server 发起 HTTPS 请求并等待应答"],
       ],
       view: "admission",
       focus: ["g.client", "g.authn", "g.authz", "g.mutate", "g.schema", "g.validate", "g.etcd"],
@@ -176,7 +176,7 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "编写规则",
       subtitle: "先用一条策略做审计",
-      body: "你写了一条名为 disallow-latest-tag 的 ValidatingPolicy，通过 kubectl 提交。它匹配正在创建或更新的 Pod，包含一个必须为真的 CEL 表达式。当前操作为 Audit，只记录违规，不阻止请求。API 服务器先请 Kyverno 检查策略本身，再把它保存。Kyverno 一直在监听策略，发现新策略后，就向 API 服务器注册一个 Webhook，只接收这条策略需要检查的对象。考虑到 Deployment、Job 等资源会通过模板创建 Pod，Kyverno 还会为它们自动生成等价规则。",
+      body: "你写了一条名为 disallow-latest-tag 的 ValidatingPolicy，通过 kubectl 提交。它匹配正在创建或更新的 Pod，包含一个必须为真的 CEL 表达式。当前操作为 Audit，只记录违规，不阻止请求。API Server 先请 Kyverno 检查策略本身，再把它保存。Kyverno 一直在监听策略，发现新策略后，就向 API Server 注册一个 Webhook，只接收这条策略需要检查的对象。考虑到 Deployment、Job 等资源会通过模板创建 Pod，Kyverno 还会为它们自动生成等价规则。",
       facts: [
         ["类型", "ValidatingPolicy disallow-latest-tag"],
         ["操作", "Audit · 只记录，不拦截"],
@@ -204,12 +204,12 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky16", at: 120008, src: KYV, dst: API, layer: "control", size: "0.2 KB", title: "检查通过", path: ["node1", "api"],
-          says: "表达式可以编译，API 服务器继续创建你提交的对象。",
+          says: "表达式可以编译，API Server 继续创建你提交的对象。",
           info: "AdmissionReview 响应 · allowed: true",
           res: { "kyv-vpol": { kind: "policy", name: "disallow-latest-tag", sub: "Audit", state: "creating" } },
           decoded: [
             sec("AdmissionReview · 响应", [["allowed", "true", true]]),
-            sec("谁创建了什么", [["你通过 kubectl 发起的操作", "编写策略"], ["API 服务器", "创建对象"], ["Kyverno", "检查对象，再根据它执行操作"]]),
+            sec("谁创建了什么", [["你通过 kubectl 发起的操作", "编写策略"], ["API Server", "创建对象"], ["Kyverno", "检查对象，再根据它执行操作"]]),
           ],
         }),
         ev({
@@ -227,11 +227,11 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky19", at: 120200, src: "webhook controller", dst: API, layer: "control", size: "2.8 KB", title: "注册 Pod 检查", path: ["node1", "api"],
-          says: "Kyverno 请求 API 服务器在处理 Pod 以及会创建 Pod 的资源时调用它。",
+          says: "Kyverno 请求 API Server 在处理 Pod 以及会创建 Pod 的资源时调用它。",
           info: "PUT validatingwebhookconfigurations/kyverno-resource-validating-webhook-cfg",
           decoded: [
             sec("Webhook", [["name", VPOL], ["rules", "pods · deployments · replicasets · daemonsets · statefulsets · jobs · cronjobs", true], ["operations", "CREATE, UPDATE"], ["路径", "/vpol/disallow-latest-tag"]]),
-            sec("安全措施", [["failurePolicy", "Fail", true], ["timeoutSeconds", "10"], ["namespaceSelector", "排除 kube-system 和 kyverno 两个命名空间", true]]),
+            sec("安全措施", [["failurePolicy", "Fail", true], ["timeoutSeconds", "10"], ["namespaceSelector", "排除 kube-system 和 kyverno 两个 Namespace", true]]),
           ],
           note: "对于 Deployment，Kyverno 会把规则中的 object.spec 改写成 object.spec.template.spec。这样 kubectl apply 时就会提示标签有问题，无需等到 Pod 迟迟创建不出来才发现。",
         }),
@@ -240,9 +240,9 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "查看报告",
       subtitle: "已有对象中有哪些违规项",
-      body: "准入环节只看新提交的对象，而 tools 在策略启用前就存在了。因此报告控制器会用同一条规则扫描已有对象。策略刚出现时先扫描一次，之后每小时扫描。结果写成 PolicyReport，每个对象一份，可以用 kubectl 查看。web 通过，tools 未通过。扫描不会阻止运行或删除任何对象。因此可以先从 Audit 开始，了解强制执行会影响哪些对象，把它们修好后再切换为 Deny。",
+      body: "准入环节只看新提交的对象，而 tools 在策略启用前就存在了。因此 Reports Controller 会用同一条规则扫描已有对象。策略刚出现时先扫描一次，之后每小时扫描。结果写成 PolicyReport，每个对象一份，可以用 kubectl 查看。web 通过，tools 未通过。扫描不会阻止运行或删除任何对象。因此可以先从 Audit 开始，了解强制执行会影响哪些对象，把它们修好后再切换为 Deny。",
       facts: [
-        ["扫描者", "报告控制器"],
+        ["扫描者", "Reports Controller"],
         ["时机", "策略或对象发生变化时 · 每小时定期扫描"],
         ["web", "通过"],
         ["tools", "未通过 · 需要指定版本标签"],
@@ -252,8 +252,8 @@ export const kyvernoPolicies: Lesson = {
       events: [
         ev({
           id: "ky20", at: 120400, src: API, dst: REPORTS, layer: "control", size: "18 KB", title: "读取已有对象", path: ["api", "node2"],
-          says: "报告控制器用这条规则检查已经存在的资源。",
-          info: "通过 watch 获取已有 Pod 及其控制器",
+          says: "Reports Controller 用这条规则检查已经存在的资源。",
+          info: "通过 watch 获取已有 Pod 及其 Controller",
           decoded: [sec("后台扫描", [["Deployment web", "…/web:1.4.2 → true"], ["Deployment tools", "…/tools:latest → false", true], ["阻断效果", "不会阻止任何操作"]])],
         }),
         ev({
@@ -292,7 +292,7 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "请求被拒绝",
       subtitle: "同一条规则开始拦截",
-      body: "策略现在是 Deny，有人又用 latest 标签部署 web。请求照常通过认证和 RBAC 授权，到达验证准入环节。API 服务器把完整对象发给 Kyverno，等待应答。Kyverno 执行表达式，得到 false，返回 allowed: false 和策略里写好的提示。API 服务器把这个结果转成错误返回给调用者。对象没有写入 etcd，其他控制器也就不会收到任何变更通知。",
+      body: "策略现在是 Deny，有人又用 latest 标签部署 web。请求照常通过认证和 RBAC 授权，到达验证准入环节。API Server 把完整对象发给 Kyverno，等待应答。Kyverno 执行表达式，得到 false，返回 allowed: false 和策略里写好的提示。API Server 把这个结果转成错误返回给调用者。对象没有写入 etcd，其他 Controller 也就不会收到任何变更通知。",
       facts: [
         ["操作", "Audit → Deny"],
         ["发送内容", "AdmissionReview · 对象、旧对象、用户信息"],
@@ -310,7 +310,7 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky26", at: 310005, src: "validating admission", dst: KYV, layer: "control", size: "7.4 KB", title: "询问 Kyverno", path: ["g.validate", "g.kyverno"],
-          says: "API 服务器把完整对象发给 Kyverno，等待应答。",
+          says: "API Server 把完整对象发给 Kyverno，等待应答。",
           info: "POST https://kyverno-svc.kyverno.svc:443/vpol/disallow-latest-tag?timeout=10s",
           decoded: [
             sec("AdmissionReview · 请求", [["uid", "5d1c…"], ["operation", "UPDATE"], ["对象", "Deployment web 即将保存的版本", true], ["oldObject", "Deployment web 当前的版本"], ["userInfo.username", "dana"]]),
@@ -341,7 +341,7 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "再加两条策略",
       subtitle: "一条修改，一条创建",
-      body: "你又添加了两种不同的策略。MutatingPolicy default-seccomp 在 Pod 提交时修改它。GeneratingPolicy default-deny 则会在每次创建命名空间时生成另一个对象。两条策略都经过和之前相同的流程。kubectl 提交，API 服务器请 Kyverno 检查，保存后 Kyverno 通过 watch 收到变更。为这两条策略，Kyverno 又注册两个 Webhook，一个可以修改 Pod，另一个处理命名空间。",
+      body: "你又添加了两种不同的策略。MutatingPolicy default-seccomp 在 Pod 提交时修改它。GeneratingPolicy default-deny 则会在每次创建 Namespace 时生成另一个对象。两条策略都经过和之前相同的流程。kubectl 提交，API Server 请 Kyverno 检查，保存后 Kyverno 通过 watch 收到变更。为这两条策略，Kyverno 又注册两个 Webhook，一个可以修改 Pod，另一个处理 Namespace。",
       facts: [
         ["创建者", "你通过 kubectl 提交"],
         ["检查者", "保存前由 Kyverno 检查"],
@@ -369,7 +369,7 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky32", at: 340008, src: KYV, dst: API, layer: "control", size: "0.2 KB", title: "有效", path: ["node1", "api"],
-          says: "检查通过，API 服务器创建对象。",
+          says: "检查通过，API Server 创建对象。",
           info: "AdmissionReview 响应 · allowed: true",
           res: { "kyv-mpol": { kind: "policy", name: "default-seccomp", sub: "修改对象", state: "creating" } },
           decoded: [sec("AdmissionReview · 响应", [["allowed", "true", true]])],
@@ -383,11 +383,11 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky34", at: 350000, src: "kubectl", dst: API, layer: "api", size: "0.9 KB", title: "提交 default-deny", path: ["you", "api"],
-          says: "你提交一条策略，为每个新命名空间创建一份 NetworkPolicy。",
+          says: "你提交一条策略，为每个新 Namespace 创建一份 NetworkPolicy。",
           info: "POST /apis/policies.kyverno.io/v1/generatingpolicies",
           decoded: [
             sec("请求体 · GeneratingPolicy", [["metadata.name", "default-deny"], ["spec.matchConstraints", "CREATE · v1 namespaces"], ["evaluation.synchronize.enabled", "true", true]]),
-            sec("spec.generate[0]", [["创建内容", "NetworkPolicy default-deny", true], ["所在位置", "新命名空间"]]),
+            sec("spec.generate[0]", [["创建内容", "NetworkPolicy default-deny", true], ["所在位置", "新 Namespace"]]),
           ],
         }),
         ev({
@@ -398,7 +398,7 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky36", at: 350008, src: KYV, dst: API, layer: "control", size: "0.2 KB", title: "有效", path: ["node1", "api"],
-          says: "再次验证通过，API 服务器创建对象。",
+          says: "再次验证通过，API Server 创建对象。",
           info: "AdmissionReview 响应 · allowed: true",
           res: { "kyv-gpol": { kind: "policy", name: "default-deny", sub: "生成对象", state: "creating" } },
           decoded: [sec("AdmissionReview · 响应", [["allowed", "true", true]])],
@@ -418,7 +418,7 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky39", at: 350200, src: "webhook controller", dst: API, layer: "control", size: "4.1 KB", title: "注册两个 Webhook", path: ["node1", "api"],
-          says: "Kyverno 分别注册一个可修改 Pod 的 Webhook 和一个处理命名空间的 Webhook。",
+          says: "Kyverno 分别注册一个可修改 Pod 的 Webhook 和一个处理 Namespace 的 Webhook。",
           info: "PUT kyverno-resource-mutating-webhook-cfg · kyverno-resource-validating-webhook-cfg",
           decoded: [
             sec("适用于 default-seccomp", [["name", MPOL], ["type", "变更准入（mutating）", true], ["路径", "/mpol/default-seccomp"]]),
@@ -430,11 +430,11 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "提交途中自动修改",
       subtitle: "策略帮你补全字段",
-      body: "有些设置可以直接替用户填好。MutatingPolicy default-seccomp 会将 seccomp 配置设为 RuntimeDefault，过滤掉容器很少需要的系统调用。这次 web 使用了明确的版本标签 1.5.0。在变更准入环节，Kyverno 返回允许，同时附上一份补丁，由 API 服务器应用。更新后的对象先经过结构校验，再进入验证准入环节。这样，验证时看到的始终是最终对象。Kyverno 第二次也回答允许，API 服务器保存对象。",
+      body: "有些设置可以直接替用户填好。MutatingPolicy default-seccomp 会将 seccomp 配置设为 RuntimeDefault，过滤掉容器很少需要的系统调用。这次 web 使用了明确的版本标签 1.5.0。在变更准入环节，Kyverno 返回允许，同时附上一份补丁，由 API Server 应用。更新后的对象先经过结构校验，再进入验证准入环节。这样，验证时看到的始终是最终对象。Kyverno 第二次也回答允许，API Server 保存对象。",
       facts: [
         ["类型", "MutatingPolicy default-seccomp"],
         ["返回", "JSONPatch 补丁 · RFC 6902"],
-        ["应用补丁", "API 服务器执行"],
+        ["应用补丁", "API Server 执行"],
         ["随后", "修改完成后再验证"],
       ],
       view: "admission",
@@ -448,13 +448,13 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky41", at: 410004, src: "mutating admission", dst: KYV, layer: "control", size: "7.4 KB", title: "有什么要改吗", path: ["g.mutate", "g.kyverno"],
-          says: "API 服务器第一次询问 Kyverno，这个对象需要修改吗？",
+          says: "API Server 第一次询问 Kyverno，这个对象需要修改吗？",
           info: "POST https://kyverno-svc.kyverno.svc:443/mpol/default-seccomp?timeout=10s",
           decoded: [sec("AdmissionReview · 请求", [["Webhook", MPOL], ["operation", "UPDATE"], ["对象", "Deployment web"], ["seccompProfile", "未设置", true]])],
         }),
         ev({
           id: "ky42", at: 410009, src: KYV, dst: "mutating admission", layer: "control", size: "0.5 KB", title: "需要，补上这个字段", path: ["g.kyverno", "g.mutate"],
-          says: "允许，并返回一份补丁。API 服务器应用它。",
+          says: "允许，并返回一份补丁。API Server 应用它。",
           info: "AdmissionReview 响应 · allowed: true · patchType: JSONPatch",
           decoded: [sec("JSONPatch", [["op", "add"], ["路径", "/spec/template/spec/securityContext/seccompProfile"], ["值", "{ type: RuntimeDefault }", true]])],
           note: "补丁写进 Deployment 的 Pod 模板，因此用 kubectl get 能看到它。把集群状态和 Git 文件进行比较的工具也会看到这项差异。",
@@ -467,7 +467,7 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky44", at: 410013, src: "validating admission", dst: KYV, layer: "control", size: "7.5 KB", title: "结果能接受吗", path: ["g.validate", "g.kyverno"],
-          says: "API 服务器第二次询问 Kyverno，最终的对象符合要求吗？",
+          says: "API Server 第二次询问 Kyverno，最终的对象符合要求吗？",
           info: "POST https://kyverno-svc.kyverno.svc:443/vpol/disallow-latest-tag?timeout=10s",
           decoded: [sec("AdmissionReview · 请求", [["Webhook", VPOL], ["对象", "已应用补丁的 Deployment web", true]])],
         }),
@@ -487,26 +487,26 @@ export const kyvernoPolicies: Lesson = {
     },
     {
       title: "Pod 本身也要检查",
-      subtitle: "控制器创建的对象同样要过准入",
-      body: "滚动更新开始，ReplicaSet 控制器创建 Pod。创建 Pod 也是 API 请求，每个请求都要走相同流程，API 服务器仍会询问 Kyverno。这一次既没有需要修改的内容，也没有理由拒绝。无论提交者是控制器、CI 任务还是你本人，规则都会生效。有人绕过 Deployment，直接手动创建一个连镜像标签都没填的 Pod，也会得到同样的拒绝。",
+      subtitle: "Controller 创建的对象同样要过准入",
+      body: "滚动更新开始，ReplicaSet Controller 创建 Pod。创建 Pod 也是 API 请求，每个请求都要走相同流程，API Server 仍会询问 Kyverno。这一次既没有需要修改的内容，也没有理由拒绝。无论提交者是 Controller、CI 任务还是你本人，规则都会生效。有人绕过 Deployment，直接手动创建一个连镜像标签都没填的 Pod，也会得到同样的拒绝。",
       facts: [
         ["检查范围", "任何来源的 Pod 创建请求"],
         ["web", "已补全字段，指定了版本标签 → 允许"],
         ["busybox", "未指定标签，默认使用 latest → 拒绝"],
-        ["排除的命名空间", "kube-system 和 kyverno"],
+        ["排除的 Namespace", "kube-system 和 kyverno"],
       ],
       view: "cluster",
       focus: ["you", "api", "kcm", "node1", "node2", "kyv-vpol", "kyv-mpol"],
       events: [
         ev({
           id: "ky47", at: 410300, src: RS, dst: API, layer: "api", size: "2.4 KB", title: "请求创建 Pod", path: ["kcm", "api"],
-          says: "滚动更新需要新 Pod，ReplicaSet 控制器提交创建请求。",
+          says: "滚动更新需要新 Pod，ReplicaSet Controller 提交创建请求。",
           info: "POST /api/v1/namespaces/default/pods",
           decoded: [sec("请求体 · Pod", [["generateName", "web-…-"], ["image", "…/shop/web:1.5.0"], ["seccompProfile.type", "RuntimeDefault，来自模板"], ["用户", "system:serviceaccount:kube-system:replicaset-controller", true]])],
         }),
         ev({
           id: "ky48", at: 410305, src: API, dst: KYV, layer: "control", size: "5.1 KB", title: "再次询问", path: ["api", "node1"],
-          says: "和处理其他对象一样，API 服务器也把这个 Pod 交给 Kyverno 检查。",
+          says: "和处理其他对象一样，API Server 也把这个 Pod 交给 Kyverno 检查。",
           info: "先 POST /mpol/default-seccomp，再 POST /vpol/disallow-latest-tag",
           decoded: [sec("两个判断", [["变更", "已经设置 → 无需补丁"], ["验证", "已指定版本标签 → 允许"]])],
         }),
@@ -534,25 +534,25 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "替你创建对象",
       subtitle: "由一种资源触发创建另一种",
-      body: "第三类策略可以生成对象。GeneratingPolicy default-deny 为每个新命名空间添加一份 NetworkPolicy，默认阻止入站流量，直到另有规则明确放行。你创建名为 team-a 的命名空间。Kyverno 先对 Webhook 请求回答允许，再用 UpdateRequest 记下待办工作。后台控制器读取这条记录，使用自己的权限调用 API 创建 NetworkPolicy。启用 synchronize 后，即使有人删除这份策略，它也会被重新创建。",
+      body: "第三类策略可以生成对象。GeneratingPolicy default-deny 为每个新 Namespace 添加一份 NetworkPolicy，默认阻止入站流量，直到另有规则明确放行。你创建名为 team-a 的 Namespace。Kyverno 先对 Webhook 请求回答允许，再用 UpdateRequest 记下待办工作。Background Controller 读取这条记录，使用自己的权限调用 API 创建 NetworkPolicy。启用 synchronize 后，即使有人删除这份策略，它也会被重新创建。",
       facts: [
         ["类型", "GeneratingPolicy default-deny"],
         ["触发条件", "Namespace · CREATE"],
-        ["执行者", "后台控制器 · 稍后执行"],
+        ["执行者", "Background Controller · 稍后执行"],
         ["同步", "已启用 · 被删除或修改后自动恢复"],
       ],
       view: "cluster",
       focus: ["you", "api", "node1", "node2", "kyv-gpol", "kyv-netpol"],
       events: [
         ev({
-          id: "ky52", at: 500000, src: "kubectl", dst: API, layer: "api", size: "0.1 KB", title: "新建命名空间", path: ["you", "api"],
-          says: "你为一个团队创建命名空间。",
+          id: "ky52", at: 500000, src: "kubectl", dst: API, layer: "api", size: "0.1 KB", title: "新建 Namespace", path: ["you", "api"],
+          says: "你为一个团队创建 Namespace。",
           info: "kubectl create namespace team-a",
           decoded: [sec("请求体 · Namespace", [["metadata.name", "team-a"]])],
         }),
         ev({
           id: "ky53", at: 500004, src: API, dst: KYV, layer: "control", size: "1.1 KB", title: "通知 Kyverno", path: ["api", "node1"],
-          says: "API 服务器通知 Kyverno，先收到允许的答复。生成对象的工作稍后执行。",
+          says: "API Server 通知 Kyverno，先收到允许的答复。生成对象的工作稍后执行。",
           info: "POST https://kyverno-svc.kyverno.svc:443/gpol/default-deny?timeout=10s",
           decoded: [sec("AdmissionReview", [["Webhook", "gpol.validate.kyverno.svc-fail"], ["operation", "CREATE"], ["对象", "Namespace team-a"], ["应答", "allowed: true", true]])],
         }),
@@ -561,13 +561,13 @@ export const kyvernoPolicies: Lesson = {
           says: "Kyverno 写下接下来需要完成的操作。",
           info: "POST /apis/kyverno.io/v2/namespaces/kyverno/updaterequests",
           decoded: [sec("UpdateRequest", [["spec.requestType", "cel-generate"], ["spec.policy", "default-deny"], ["触发条件", "Namespace team-a"], ["status.state", "Pending", true]])],
-          note: "如果在 Webhook 里等新对象创建好，会拖慢当前请求。而在当前请求完成前，新命名空间本身还不存在。",
+          note: "如果在 Webhook 里等新对象创建好，会拖慢当前请求。而在当前请求完成前，新 Namespace 本身还不存在。",
         }),
         ev({
-          id: "ky55", at: 500060, src: API, dst: BACKGROUND, layer: "control", size: "1.3 KB", title: "后台控制器接手", path: ["api", "node2"],
-          says: "后台控制器发现待办记录，开始计算策略结果。",
+          id: "ky55", at: 500060, src: API, dst: BACKGROUND, layer: "control", size: "1.3 KB", title: "Background Controller 接手", path: ["api", "node2"],
+          says: "Background Controller 发现待办记录，开始计算策略结果。",
           info: "WATCH ADDED UpdateRequest ur-…",
-          decoded: [sec("生成资源", [["generator.Apply", "命名空间 team-a · 1 个对象"], ["对象", "NetworkPolicy default-deny"]])],
+          decoded: [sec("生成资源", [["generator.Apply", "Namespace team-a · 1 个对象"], ["对象", "NetworkPolicy default-deny"]])],
         }),
         ev({
           id: "ky56", at: 500090, src: BACKGROUND, dst: API, layer: "api", size: "0.7 KB", title: "创建 NetworkPolicy", path: ["node2", "api"],
@@ -582,10 +582,10 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky57", at: 520000, src: "kubectl", dst: API, layer: "api", size: "0.1 KB", title: "被删除会怎样", path: ["you", "api"],
-          says: "有人删除了这份网络策略。",
+          says: "有人删除了这个 NetworkPolicy。",
           info: "kubectl delete networkpolicy default-deny -n team-a",
           res: { "kyv-netpol": { kind: "networkpolicy", name: "NetworkPolicy", sub: "team-a/default-deny", state: "terminating" } },
-          decoded: [sec("删除", [["对象", "已从 etcd 删除"], ["后台控制器", "监听自己生成的对象", true]])],
+          decoded: [sec("删除", [["对象", "已从 etcd 删除"], ["Background Controller", "监听自己生成的对象", true]])],
         }),
         ev({
           id: "ky58", at: 520150, src: BACKGROUND, dst: API, layer: "api", size: "0.7 KB", title: "自动恢复", path: ["node2", "api"],
@@ -599,12 +599,12 @@ export const kyvernoPolicies: Lesson = {
     {
       title: "Kyverno 停机",
       subtitle: "failurePolicy 为 Fail 会怎样",
-      body: "Kyverno 唯一的准入 Pod 用尽内存，容器被终止。随后一个 web Pod 被删除，ReplicaSet 控制器请求创建替代副本。API 服务器调用 Webhook，却没有收到应答。由于 failurePolicy 设为 Fail，它会拒绝这个 Pod，无法执行检查就不予放行。现有 Pod 继续运行，但策略覆盖的新对象都无法创建。Kyverno 自己的命名空间被排除在外，因此它还能恢复。如果准入控制器有三个副本，损失其中一个时，其他副本还能继续应答。",
+      body: "Kyverno 唯一的准入 Pod 用尽内存，容器被终止。随后一个 web Pod 被删除，ReplicaSet Controller 请求创建替代副本。API Server 调用 Webhook，却没有收到应答。由于 failurePolicy 设为 Fail，它会拒绝这个 Pod，无法执行检查就不予放行。现有 Pod 继续运行，但策略覆盖的新对象都无法创建。Kyverno 自己的 Namespace 被排除在外，因此它还能恢复。如果 Admission Controller 有三个副本，损失其中一个时，其他副本还能继续应答。",
       facts: [
         ["Fail", "无法检查 → 拒绝 · 默认行为"],
         ["Ignore", "无法检查 → 跳过检查并放行"],
         ["运行中的 Pod", "不受影响"],
-        ["改进", "为准入控制器部署 3 个副本"],
+        ["改进", "为 Admission Controller 部署 3 个副本"],
       ],
       view: "cluster",
       focus: ["you", "api", "kcm", "node1", "node2"],
@@ -626,13 +626,13 @@ export const kyvernoPolicies: Lesson = {
         }),
         ev({
           id: "ky61", at: 603200, src: RS, dst: API, layer: "api", size: "2.4 KB", title: "申请替代副本", path: ["kcm", "api"],
-          says: "ReplicaSet 控制器请求创建一个新 Pod 补位。",
+          says: "ReplicaSet Controller 请求创建一个新 Pod 补位。",
           info: "POST /api/v1/namespaces/default/pods",
           decoded: [sec("请求体 · Pod", [["image", "…/shop/web:1.5.0"], ["能否通过", "只要有可用的 Webhook 就能通过"]])],
         }),
         ev({
           id: "ky62", at: 603204, src: API, dst: KYV, layer: "drop", size: "60 B", title: "没有应答", path: ["api", "node1"],
-          says: "API 服务器调用 Kyverno 时，连接被拒绝。",
+          says: "API Server 调用 Kyverno 时，连接被拒绝。",
           info: "dial tcp 10.96.88.4:443: connect: connection refused",
           decoded: [sec("调用 Webhook", [["Webhook", `${MPOL}（最先调用）`], ["kyverno-svc", "10.96.88.4 · 没有可用端点"], ["failurePolicy", "Fail", true]])],
         }),
@@ -649,21 +649,21 @@ export const kyvernoPolicies: Lesson = {
           says: "kubelet 重启原 Pod 里的容器。这个操作无需经过准入检查。",
           info: "kyverno-admission-controller-…  Running · Ready=True",
           pods: { node1: ["other", "v2", "other", "other"] },
-          decoded: [sec("为什么能恢复", [["原地重启", "没有创建新对象，因此不会调用 Webhook"], ["新的 Kyverno Pod", "已排除 kyverno 命名空间", true], ["kube-system", "同样被排除"]])],
+          decoded: [sec("为什么能恢复", [["原地重启", "没有创建新对象，因此不会调用 Webhook"], ["新的 Kyverno Pod", "已排除 kyverno Namespace", true], ["kube-system", "同样被排除"]])],
         }),
         ev({
           id: "ky65", at: 623000, src: RS, dst: API, layer: "api", size: "2.4 KB", title: "再试一次", path: ["kcm", "api"],
-          says: "控制器下一次尝试得到了允许，web 恢复到三个副本。",
+          says: "Controller 下一次尝试得到了允许，web 恢复到三个副本。",
           info: "POST /api/v1/namespaces/default/pods → 201 Created",
           pods: { node2: ["other", "v2", "v2", "other"] },
-          decoded: [sec("重试", [["操作者", "ReplicaSet 控制器，按退避策略重试"], ["Kyverno", "allowed: true", true], ["web", "3 个全部就绪"]])],
+          decoded: [sec("重试", [["操作者", "ReplicaSet Controller，按退避策略重试"], ["Kyverno", "allowed: true", true], ["web", "3 个全部就绪"]])],
         }),
         ev({
           id: "ky66", at: 700000, src: "helm", dst: API, layer: "api", size: "1.4 MB", title: "部署三个副本", path: ["you", "api"],
-          says: "你给 Kyverno 准入控制器配置了三个副本。任意一个都能应答。",
+          says: "你给 Kyverno Admission Controller 配置了三个副本。任意一个都能应答。",
           info: "helm upgrade kyverno kyverno/kyverno -n kyverno --set admissionController.replicas=3",
           decoded: [sec("高可用", [["admissionController.replicas", "1 → 3", true], ["请求处理", "3 个副本共同处理请求，无需选主"], ["领导者", "只有证书管理和注册 Webhook 才需要选主"]])],
-          note: "简单规则也可以交给 API 服务器直接执行。启用 autogen.validatingAdmissionPolicy 后，Kyverno 可以生成 ValidatingAdmissionPolicy，由 API 服务器自行执行 CEL 表达式，省去相应的 Webhook 调用。",
+          note: "简单规则也可以交给 API Server 直接执行。启用 autogen.validatingAdmissionPolicy 后，Kyverno 可以生成 ValidatingAdmissionPolicy，由 API Server 自行执行 CEL 表达式，省去相应的 Webhook 调用。",
         }),
       ],
     },
@@ -676,12 +676,12 @@ export const kyvernoPolicies: Lesson = {
     { value: "t4", label: "扫描 → 报告", layer: "control", start: 120400, duration: 20000 },
     { value: "t5", label: "拒绝 web:latest", layer: "drop", start: 310000, duration: 11 },
     { value: "t6", label: "补全并保存 web:1.5.0", layer: "api", start: 410000, duration: 21 },
-    { value: "t7", label: "命名空间 → NetworkPolicy", layer: "control", start: 500000, duration: 90 },
+    { value: "t7", label: "Namespace → NetworkPolicy", layer: "control", start: 500000, duration: 90 },
     { value: "t8", label: "Kyverno 停机", layer: "drop", start: 600000, duration: 20000 },
   ],
   summary: {
     title: "保存之前先检查",
-    body: "Kyverno 由一组普通 Pod 组成。API 服务器把对象写入 etcd 之前，会先向它询问。变更策略先修改对象，验证策略再检查结果，生成策略则在之后创建其他对象。由于检查位于 API 服务器的请求路径上，无论用户还是控制器都要遵守。代价是采用 Fail 策略时，一旦 Kyverno 无法应答，请求就无法继续。实际部署时可以先用 Audit 查看报告，修复问题后切换为 Deny，并部署三个准入副本。这些规则能检查 YAML 的内容，但其中的镜像是否真由你的 CI 构建，还要看下一课。",
+    body: "Kyverno 由一组普通 Pod 组成。API Server 把对象写入 etcd 之前，会先向它询问。变更策略先修改对象，验证策略再检查结果，生成策略则在之后创建其他对象。由于检查位于 API Server 的请求路径上，无论用户还是 Controller 都要遵守。代价是采用 Fail 策略时，一旦 Kyverno 无法应答，请求就无法继续。实际部署时可以先用 Audit 查看报告，修复问题后切换为 Deny，并部署三个准入副本。这些规则能检查 YAML 的内容，但其中的镜像是否真由你的 CI 构建，还要看下一课。",
     facts: [
       ["顺序", "修改 → 结构校验 → 验证 → etcd"],
       ["启用步骤", "Audit → 修复问题 → Deny"],

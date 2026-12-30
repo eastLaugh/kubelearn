@@ -9,30 +9,30 @@ const NEW = "web-…-t4c8e"
 export const reconcileLoops: Lesson = {
   id: "reconcile-loops",
   lang: "zh-CN",
-  title: "控制器的调谐循环",
-  subtitle: "期望状态与实际状态",
+  title: "Controller 如何补齐 Pod",
+  subtitle: "Reconcile 循环如何让副本数回到 3",
   category: "control",
   seo: {
-    title: "Kubernetes 的调谐循环如何工作",
-    description: "手动删除一个 Pod，观察 ReplicaSet 控制器怎样比较期望状态和实际状态、补齐副本，理解什么是按当前状态触发的调谐循环。",
+    title: "Kubernetes Controller 的 Reconcile 循环",
+    description: "为什么刚删掉一个 Pod 又会出现一个新的？看 ReplicaSet Controller 怎样收到通知、清点副本，再通过 API Server 补齐缺少的 Pod。",
   },
   actors: ["you", "cp", "node1", "node2"],
   pods: { node1: ["other", "v1"], node2: ["other", "v1", "v1"] },
   lanes: { "kubelet · node-2": "kubelet", "kubelet · node-1": "kubelet" },
   overview: {
-    body: "手动删除一个 Pod，ReplicaSet 控制器就会再补一个。这个现象背后，是整个控制平面都在使用的工作方式。先观察当前状态，比较期望与实际的差异，再采取行动并上报结果。决定下一步时，控制器看的是当前状态，这叫作电平触发（level-triggered）。所以即使中途崩溃重启，或者变化来自手动操作、程序故障、节点失联，它依然知道接下来该做什么。",
+    body: "你刚用 kubectl 删除一个 Pod，几秒后又出现了一个新 Pod。谁补的？ReplicaSet Controller 看见目标是 3 个，实际只剩 2 个，就请求再建 1 个。这种反复比较期望状态和实际状态、发现差异就采取行动的过程叫 Reconciliation。沿着这次删除，看它具体怎样工作。",
     facts: [
       ["命令", `kubectl delete pod ${DEAD}`],
       ["管理者", `ReplicaSet ${RS} · 期望 3 个副本`],
       ["流程", "监听 → 比较 → 执行 → 上报"],
-      ["触发方式", "电平触发 · 根据当前状态作出决定"],
+      ["触发方式", "根据当前状态作决定（level-triggered）"],
     ],
   },
   steps: [
     {
-      title: "共同的流程",
-      subtitle: "各类控制器都这样工作",
-      body: "无论是 ReplicaSet、Deployment、EndpointSlice 还是节点生命周期控制器，都能看到相似的四个环节。先监听，Informer 缓存保存相关对象的最新信息。再比较，从 spec 读取期望状态，从 status 和现有 Pod 了解实际状态。然后执行 POST、PATCH 或 DELETE，让实际状态逐步接近期望。最后把结果写回 status，供人和其他控制器查看。完成后就等待下一次变化。",
+      title: "一次 Reconcile",
+      subtitle: "Controller 怎样知道该做什么",
+      body: "Controller 通过 watch 接收 API Server 推送的变更。Informer 把最新看到的对象保存在本地缓存里，事件处理函数则把对应 ReplicaSet 的 Namespace 和名称放进队列。轮到这个 ReplicaSet 时，Controller 读取 spec.replicas，再清点它管理的 Pod。少了就请求创建，多了就请求删除，最后把结果写回 status。这就是一轮 Reconcile。",
       facts: [
         ["1 · 监听", "Informer 缓存保存相关对象"],
         ["2 · 比较", "spec 中的期望与实际情况"],
@@ -44,17 +44,17 @@ export const reconcileLoops: Lesson = {
       events: [
         ev({
           id: "rc1", at: 0, src: "replicaset ctrl", dst: "replicaset ctrl", layer: "control", size: " - ", title: "暂时空闲", path: ["kcm", "kcm"],
-          says: "现在期望有 3 个副本，实际也是 3 个，控制器无需操作。",
+          says: "现在期望有 3 个副本，实际也是 3 个，Controller 无需操作。",
           info: `${RS}: spec.replicas=3 · running=3 · ready=3`,
-          decoded: [sec("差异", [["期望数量", "3 (spec.replicas)"], ["实际状态", "3（归该控制器所有，且未进入终止流程）"], ["判定结果", "数量相等 → 等待", true]])],
-          note: "电平触发的关键在于控制器会检查当前是什么状态。即使崩溃、重启或网络短暂中断导致它错过事件，下次比较时仍能发现差异并继续处理。",
+          decoded: [sec("差异", [["期望数量", "3 (spec.replicas)"], ["实际状态", "3（归该 Controller 所有，且未进入终止流程）"], ["判定结果", "数量相等 → 等待", true]])],
+          note: "这种做法叫 level-triggered。事件只负责提醒 Controller 再看一眼。即使重启时错过了某个事件，下一次检查仍然能看到当前的副本数。",
         }),
       ],
     },
     {
       title: "手动删除 Pod",
       subtitle: "主动制造一次差异",
-      body: `为了调试或清理环境，你删除了 ${DEAD}。API 服务器给 Pod 设置 deletionTimestamp，node-2 的 kubelet 看到标记后开始优雅停止容器。接下来的几秒钟，Pod 对象还在，显示为 Terminating。ReplicaSet 控制器统计副本时只看未进入终止流程的 Pod，因此从标记删除那一刻起，这个 Pod 就不再计入副本数。`,
+      body: `你删除了 ${DEAD}。API Server 在 Pod 上写入 deletionTimestamp，node-2 的 kubelet 看到后开始停止容器。接下来几秒，你还能在 kubectl 里看到这个 Pod，状态是 Terminating。ReplicaSet Controller 清点副本时，已经不再把它算进去。`,
       facts: [
         ["被删除的 Pod", `${DEAD} · 已设置 deletionTimestamp`],
         ["kubelet", "约 2 秒内停止容器"],
@@ -79,9 +79,9 @@ export const reconcileLoops: Lesson = {
       ],
     },
     {
-      title: "控制器发现差异",
+      title: "Controller 发现差异",
       subtitle: "实际数量少了一个",
-      body: `ReplicaSet 控制器的 Informer 收到更新，发现 deletionTimestamp 已经设置。要决定下一步，它会重新数一遍 Pod。只统计归这个 ReplicaSet 管理（ownerReferences 指向 ${RS}）、标签匹配且未在终止的 Pod。实际有 2 个，期望为 3 个，实际减期望等于 −1，因此创建一个。控制器无需知道谁删了它、为什么删除。只要可计入的副本少了一个，处理方法都一样。`,
+      body: `Informer 收到 Pod 更新，事件处理函数从 ownerReferences 找到它所属的 ReplicaSet，把 ${RS} 的 Namespace 和名称放进队列。轮到它时，ReplicaSet Controller 重新读取缓存，只统计归它管理、标签匹配且仍处于活动状态的 Pod。期望 3 个，实际 2 个，少了 1 个。知道这个差值，就能决定下一步。`,
       facts: [
         ["事件", "MODIFIED · 已设置 deletionTimestamp"],
         ["计数条件", "归它管理、标签匹配、仍处于活动状态"],
@@ -92,13 +92,13 @@ export const reconcileLoops: Lesson = {
       events: [
         ev({
           id: "rc4", at: 220, src: API, dst: "replicaset ctrl", layer: "control", size: "2.2 KB", title: "监听到终止状态", path: ["api", "kcm"],
-          says: "和其他组件一样，控制器通过 watch 得知 Pod 正在删除。",
+          says: "Informer 收到 Pod 更新，把它所属的 ReplicaSet 交给 Controller 重新检查。",
           info: `WATCH MODIFIED Pod ${DEAD}（已设置 deletionTimestamp）`,
-          decoded: [sec("Informer", [["type", "MODIFIED · 已进入终止流程"], ["事件处理函数", "把属主 ReplicaSet 加入队列"], ["再次检查", "从缓存读取，事件只负责通知变化"]])],
+          decoded: [sec("Informer", [["type", "MODIFIED · 已进入终止流程"], ["事件处理函数", "把所属 ReplicaSet 的 Namespace 和名称放入队列"], ["再次检查", "从缓存读取，事件只负责通知变化"]])],
         }),
         ev({
           id: "rc5", at: 250, src: "replicaset ctrl", dst: "replicaset ctrl", layer: "control", size: " - ", title: "重新比较", path: ["kcm", "kcm"],
-          says: "控制器清点自己管理的 Pod，发现少了一个。",
+          says: "ReplicaSet Controller 重新清点，3 个副本只剩 2 个。",
           info: "仍存活的受管 Pod 为 kq9tw 和 x2kqp → 期望 3 个，实际 2 个",
           decoded: [sec("计数", [[`${RS}-kq9tw`, "node-1 · 仍在运行"], [`${RS}-x2kqp`, "node-2 · 仍在运行"], [DEAD, "正终止 · 不计入", true], ["差异", "创建 1 个", true]])],
         }),
@@ -107,7 +107,7 @@ export const reconcileLoops: Lesson = {
     {
       title: "补上副本",
       subtitle: "新 Pod 有新名字",
-      body: `控制器创建了 ${NEW}。这是一个全新的 Pod，名称带有新的随机后缀，UID 也变了，它不继承原 Pod 的运行状态。Deployment 不保证 Pod 的身份固定。调度器把它放到 node-2。现在两个节点各有一个 web Pod，分布上打平，而 node-2 剩余资源更多。虽然选中的还是原节点，kubelet 仍按新 Pod 的流程准备沙箱、分配新 IP、使用缓存的镜像并启动容器。`,
+      body: `ReplicaSet Controller 请求创建 ${NEW}。它有新的名字和 UID，也不会继承旧 Pod 的运行状态。此时两个 Node 各有一个仍在运行的 web Pod，node-2 剩余资源更多，Scheduler 再次选中了它。这里的 kubelet 会为新 Pod 准备沙箱、分配新 IP，再用缓存的镜像启动容器。`,
       facts: [
         ["新建", `${NEW} · 新名称，新 UID`],
         ["调度结果", "node-2（分布为 1 比 1，剩余资源更多）"],
@@ -119,22 +119,22 @@ export const reconcileLoops: Lesson = {
       events: [
         ev({
           id: "rc6", at: 300, src: "replicaset ctrl", dst: API, layer: "api", size: "2.3 KB", title: "创建一个副本", path: ["kcm", "api"],
-          says: "差一个就创建一个，刚好补齐。",
+          says: "ReplicaSet Controller 向 API Server 请求创建 1 个新 Pod。",
           info: `POST …/pods  ${NEW}`,
-          decoded: [sec("请求体 · Pod", [["metadata.name", NEW, true], ["generateName", `${RS}-`], ["ownerReferences", `ReplicaSet/${RS}`], ["spec.nodeName", "\"\" · 接下来由调度器填写"]])],
+          decoded: [sec("请求体 · Pod", [["metadata.name", NEW, true], ["generateName", `${RS}-`], ["ownerReferences", `ReplicaSet/${RS}`], ["spec.nodeName", "\"\" · 接下来由 Scheduler 填写"]])],
         }),
         ev({
           id: "rc7", at: 340, src: "kube-scheduler", dst: API, layer: "api", size: "0.3 KB", title: "绑定到 node-2", path: ["sched", "api"],
-          says: "调度器为替代 Pod 选中了 node-2。",
+          says: "Scheduler 为替代 Pod 选中了 node-2。",
           info: `POST …/pods/${NEW}/binding → node-2`,
-          decoded: [sec("放置位置", [["过滤", "两个节点都满足要求"], ["分布", "打平 · 每个节点各有 1 个 web Pod，正在终止的不计入"], ["得分", "node-2 的空闲资源更多", true]])],
+          decoded: [sec("放置位置", [["过滤", "两个 Node 都满足要求"], ["分布", "打平 · 每个 Node 各有 1 个 web Pod，正在终止的不计入"], ["得分", "node-2 的空闲资源更多", true]])],
         }),
       ],
     },
     {
       title: "恢复一致并上报",
       subtitle: "数量再次相等，写回状态",
-      body: `两秒后，${NEW} 已经进入 Running 并且就绪。控制器下一轮清点时，实际和期望都是 3，于是写入 status.readyReplicas=3，继续等待。这里有两点值得记住。即使控制器在循环中途崩溃，下一轮也会重新比较实际状态，不会丢掉尚未完成的工作。整个过程也没人直接命令 kubelet 做事，每个组件都通过 API 自己发现下一步该做什么。多个循环这样配合，集群就能自行恢复。`,
+      body: `第 4.7 秒，${NEW} 已经进入 Running 状态，kubelet 上报它已就绪。ReplicaSet Controller 再次清点，确认 3 个副本全部就绪，于是写回 status.readyReplicas=3。即使 Controller 中途重启，只要重新读取 ReplicaSet 和 Pod，就能判断还差几个。`,
       facts: [
         ["新 Pod", "第 4.7 秒就绪"],
         ["状态", "readyReplicas 3"],
@@ -147,34 +147,34 @@ export const reconcileLoops: Lesson = {
       events: [
         ev({
           id: "rc8", at: 4700, src: "kubelet · node-2", dst: API, layer: "api", size: "0.9 KB", title: "就绪", path: ["node2", "api"],
-          says: "替代 Pod 通过探针检查，上报 Ready。",
+          says: "新 Pod 通过就绪探针检查，kubelet 上报 Ready。",
           info: `PATCH …/pods/${NEW}/status  Ready=True`,
           decoded: [sec("状态补丁", [["conditions.Ready", "False → True", true], ["podIP", "10.244.2.22 · 新地址"]])],
         }),
         ev({
           id: "rc9", at: 4730, src: "replicaset ctrl", dst: API, layer: "control", size: "0.4 KB", title: "状态恢复为 3/3", path: ["kcm", "api"],
-          says: "控制器写回最终副本数，再次进入等待。",
+          says: "Controller 写回最终副本数，再次进入等待。",
           info: `PATCH …/replicasets/${RS}/status  readyReplicas=3`,
-          decoded: [sec("调谐完成", [["readyReplicas", "2 → 3", true], ["差异", "0 → 等待"], ["由此可知", "用 kubectl delete pod 无法让 Deployment 缩容"]])],
-          note: "反过来，如果期望 3 个副本，实际却有 5 个，差值就会变为正数。控制器用同样的算法删掉多出的两个副本。",
+          decoded: [sec("副本数已达标", [["readyReplicas", "2 → 3", true], ["差异", "0 → 等待"], ["由此可知", "用 kubectl delete pod 无法让 Deployment 缩容"]])],
+          note: "反过来，如果期望 3 个副本，实际却有 5 个，差值就会变为正数。Controller 用同样的算法删掉多出的两个副本。",
         }),
       ],
     },
   ],
   timing: [
     { value: "t1", label: "删除 → 停止容器", layer: "api", start: 0, duration: 220 },
-    { value: "t2", label: "控制器重新比较", layer: "control", start: 220, duration: 80 },
+    { value: "t2", label: "Controller 重新比较", layer: "control", start: 220, duration: 80 },
     { value: "t3", label: "创建并调度", layer: "api", start: 300, duration: 500 },
     { value: "t4", label: "替代 Pod 就绪", layer: "node", start: 800, duration: 3900 },
     { value: "t5", label: "写回状态", layer: "control", start: 4700, duration: 40 },
   ],
   summary: {
     title: "直到状态一致",
-    body: "比较实际状态与期望状态，通过创建或删除对象让差值回到零。循环无需先弄清楚差异是怎么造成的。无论是手动删除，还是节点失联后副本数减少，控制器都可以使用同一套判断方式。控制平面中各类控制器管理的资源不同，背后都能看到这样的调谐循环。",
+    body: "删掉一个 Pod，ReplicaSet 的目标仍然是 3，Controller 就会补回一个。想把副本数真正降到 2，要修改上层 Deployment 的 spec.replicas。每次 Reconcile 都依据当时看到的状态作决定，所以即使错过某个事件，下次检查时也能发现差异。",
     facts: [
       ["替换耗时", "约 4.7 秒，大部分花在启动上"],
       ["Pod 身份", "新名称、新 UID · StatefulSet 提供稳定的副本标识"],
-      ["下一课", "节点失联之后"],
+      ["下一课", "Node 失联之后"],
     ],
   },
 }

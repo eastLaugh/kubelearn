@@ -55,7 +55,7 @@ export const configmapsSecrets: Lesson = {
             sec("请求体 · ConfigMap web-config", [["data.LOG_LEVEL", "debug"], ["data.settings\\.toml", "log_format = \"json\"\n[features]\ncart_ab = true"]]),
             sec("请求体 · Secret stripe-key", [["type", "Opaque"], ["data.api-key", "c2tfbGl2ZV80MXA… (base64)", true], ["是否加密", "否 · 仅作编码", true]]),
           ],
-          note: "为 etcd 中的对象启用静态加密，需要给 API 服务器配置加密提供方，再重写已有对象。无论是否加密，都应从一开始就用 RBAC 限制谁能读取 Secret。",
+          note: "为 etcd 中的对象启用静态加密，需要给 API Server 配置加密提供方，再重写已有对象。无论是否加密，都应从一开始就用 RBAC 限制谁能读取 Secret。",
         }),
       ],
     },
@@ -92,8 +92,8 @@ export const configmapsSecrets: Lesson = {
       body: "设置文件走另一条路。Pod 把 web-config 挂载为卷，kubelet 在 Pod 的卷目录下为它生成真实文件，再把该目录绑定挂载到容器内的 /etc/web。对应用来说，读取它和读取普通文件一样。这个目录由 kubelet 管理，文件内容是配置对象在本机的投射。kubelet 可以更新投射内容，因此配置有机会在容器运行期间刷新。",
       facts: [
         ["挂载", "web-config → /etc/web"],
-        ["节点实际路径", "/var/lib/kubelet/pods/<uid>/…"],
-        ["类型", "configMap 卷 · 文件位于节点磁盘"],
+        ["Node 实际路径", "/var/lib/kubelet/pods/<uid>/…"],
+        ["类型", "configMap 卷 · 文件位于 Node 磁盘"],
         ["应用读取", "/etc/web/settings.toml"],
       ],
       view: "node2",
@@ -150,10 +150,10 @@ export const configmapsSecrets: Lesson = {
     {
       title: "Secret 也能这样传递",
       subtitle: "还要考虑访问控制",
-      body: `Stripe 密钥来自 Secret，同样可以通过环境变量或文件传入。本例是 Linux 节点，Secret 卷使用内存文件系统 tmpfs，挂载内容不会写入普通节点磁盘，也能像 ConfigMap 一样刷新。文件权限默认并没有更严格，两者都是 0644。如果只有文件所有者需要读取，可以显式配置 defaultMode: 0400。还要用 RBAC 管好对象本身的访问权限，有权读取 Secret 的人就能拿到密钥，Base64 无法阻止这一点。`,
+      body: `Stripe 密钥来自 Secret，同样可以通过环境变量或文件传入。本例是 Linux Node，Secret 卷使用内存文件系统 tmpfs，挂载内容不会写入普通 Node 磁盘，也能像 ConfigMap 一样刷新。文件权限默认并没有更严格，两者都是 0644。如果只有文件所有者需要读取，可以显式配置 defaultMode: 0400。还要用 RBAC 管好对象本身的访问权限，有权读取 Secret 的人就能拿到密钥，Base64 无法阻止这一点。`,
       facts: [
         ["传递方式", "环境变量或挂载文件"],
-        ["节点存储", "挂载时使用 tmpfs"],
+        ["Node 存储", "挂载时使用 tmpfs"],
         ["文件权限", "默认 0644 · 可设 defaultMode: 0400"],
         ["更新", "挂载的 Secret 也会刷新"],
       ],

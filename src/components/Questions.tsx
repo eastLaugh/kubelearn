@@ -12,8 +12,8 @@ import { Link } from "./Link"
 /** Each question, its answer, and the lesson event that shows it. */
 const QUESTIONS: { question: string; answer: string; lesson: string; event: string }[] = [
   {
-    question: "两个节点之间传输的数据包长什么样？",
-    answer: "在这个示例中，flannel 给 Pod 的原始数据包加上 50 字节的外层包头。节点之间传的就是一个普通的 UDP 包。",
+    question: "两个 Node 之间传输的数据包长什么样？",
+    answer: "在这个示例中，flannel 给 Pod 的原始数据包加上 50 字节的外层包头。Node 之间传的就是一个普通的 UDP 包。",
     lesson: "pod-to-pod-across-nodes", event: "ax8",
   },
   {
@@ -23,7 +23,7 @@ const QUESTIONS: { question: string; answer: string; lesson: string; event: stri
   },
   {
     question: "为什么 Pod 一直处于 Pending 状态？",
-    answer: "这里没有节点能满足 Pod 的要求。调度器把原因写进 Pod 状态，Pod 继续等待调度。",
+    answer: "这里没有 Node 能满足 Pod 的要求。Scheduler 把原因写进 Pod 状态，Pod 继续等待调度。",
     lesson: "the-scheduler", event: "sd7",
   },
   {
@@ -33,12 +33,12 @@ const QUESTIONS: { question: string; answer: string; lesson: string; event: stri
   },
   {
     question: "为什么正在关闭的 Pod 还会收到请求？",
-    answer: "这个 Pod 已经从 Service 的可用端点中移除，但有些节点上的转发规则还没来得及更新。",
+    answer: "这个 Pod 已经从 Service 的可用端点中移除，但有些 Node 上的转发规则还没来得及更新。",
     lesson: "graceful-shutdown", event: "gs3",
   },
   {
-    question: "节点失联后，Kubernetes 要等多久才会处理？",
-    answer: "在这个例子中，连续 40 秒没收到心跳，节点就会显示为 NotReady。再过 5 分钟，系统开始驱逐上面的 Pod。",
+    question: "Node 失联后，Kubernetes 要等多久才会处理？",
+    answer: "在这个例子中，连续 40 秒没收到心跳，Node 就会显示为 NotReady。再过 5 分钟，系统开始驱逐上面的 Pod。",
     lesson: "node-goes-dark", event: "dk5",
   },
   {
@@ -48,7 +48,7 @@ const QUESTIONS: { question: string; answer: string; lesson: string; event: stri
   },
   {
     question: "什么情况下 Pod 读取 Secret 会被拒绝？",
-    answer: "RBAC 需要显式授权。没有规则允许这个 Pod 使用的 ServiceAccount 读取 Secret，所以 API 服务器返回 403。",
+    answer: "RBAC 需要显式授权。没有规则允许这个 Pod 使用的 ServiceAccount 读取 Secret，所以 API Server 返回 403。",
     lesson: "rbac-tokens", event: "rb12",
   },
 ]
