@@ -4,7 +4,7 @@ import type { ActorId } from "./data/types"
 import { eventReadTime, STEP_GAP, stepReadTime, timeline, travelTime } from "./playback"
 import { carryTime, DIVE_MS, EMERGE_MS, entryPath, SURFACE_MS, surfaceAfter, transitionAfter } from "./scene/transition"
 import { applyMeta, metaFor } from "./meta"
-import { hasLegacyHash, pathOf, readLocation } from "./route"
+import { isCurrentPath, pathOf, publicPath, readLocation } from "./route"
 import { currentLesson, routeOf, useApp } from "./store"
 
 /** Moves playback forward: launches each event's marker, lands it, then moves to the next step. */
@@ -12,6 +12,7 @@ export function usePlayback() {
   const mode = useApp((s) => s.mode)
   const step = useApp((s) => s.step)
   const revealed = useApp((s) => s.revealed)
+  const flight = useApp((s) => s.flight)
   const speed = useApp((s) => s.speed)
   const intro = useApp((s) => s.intro)
   const reading = useApp((s) => s.reading)
@@ -56,7 +57,11 @@ export function usePlayback() {
     if (revealed < t.end[step]) {
       const event = t.events[revealed]
       const travel = travelTime(event)
-      launch({ id: event.id, duration: travel / speed, key: 0 })
+      // Replaying mid-flight clears the previous packet and its timer, even for the same id.
+      if (flight?.id !== event.id || flight.duration !== travel / speed) {
+        launch({ id: event.id, duration: travel / speed, key: 0 })
+        return
+      }
       return later(land, travel)
     }
 
@@ -91,7 +96,7 @@ export function usePlayback() {
       }, SURFACE_MS)
     }
     return later(advanceStep, STEP_GAP)
-  }, [mode, step, revealed, speed, intro, reading, advancing, transit, pauseAfter, lessonId])
+  }, [mode, step, revealed, flight, speed, intro, reading, advancing, transit, pauseAfter, lessonId])
 }
 
 function toggleFullscreen() {
@@ -102,16 +107,16 @@ function toggleFullscreen() {
 export function useKeyboard() {
   const s = useApp.getState
   const inLesson = { when: () => s().page === "lesson" }
-  useShortcut("space", () => s().togglePlay(), { ...inLesson, description: "Play or pause" })
-  useShortcut("arrowright", () => s().nextStep(), { ...inLesson, description: "Next step" })
-  useShortcut("arrowleft", () => s().prevStep(), { ...inLesson, description: "Previous step" })
-  useShortcut("n", () => s().next(), { ...inLesson, description: "Next" })
-  useShortcut("]", () => s().speedUp(), { ...inLesson, description: "Speed up" })
-  useShortcut("r", () => s().restart(), { ...inLesson, description: "Restart" })
-  useShortcut("e", () => s().toggleFlow(), { ...inLesson, description: "Events drawer" })
-  useShortcut("d", () => s().toggleDiagramOnly(), { ...inLesson, description: "Diagram only" })
-  useShortcut("s", () => s().setStageView(s().stageView === "cluster" ? "sequence" : "cluster"), { ...inLesson, description: "Cluster or sequence" })
-  useShortcut("f", toggleFullscreen, { description: "Fullscreen" })
+  useShortcut("space", () => s().togglePlay(), { ...inLesson, description: "播放或暂停" })
+  useShortcut("arrowright", () => s().nextStep(), { ...inLesson, description: "下一步" })
+  useShortcut("arrowleft", () => s().prevStep(), { ...inLesson, description: "上一步" })
+  useShortcut("n", () => s().next(), { ...inLesson, description: "继续播放" })
+  useShortcut("]", () => s().speedUp(), { ...inLesson, description: "切换倍速" })
+  useShortcut("r", () => s().restart(), { ...inLesson, description: "从头开始" })
+  useShortcut("e", () => s().toggleFlow(), { ...inLesson, description: "事件面板" })
+  useShortcut("d", () => s().toggleDiagramOnly(), { ...inLesson, description: "纯图模式" })
+  useShortcut("s", () => s().setStageView(s().stageView === "cluster" ? "sequence" : "cluster"), { ...inLesson, description: "切换集群图和时序图" })
+  useShortcut("f", toggleFullscreen, { description: "切换全屏" })
 }
 
 export { toggleFullscreen }
@@ -142,7 +147,7 @@ export function useRoute() {
       const route = routeOf(s)
       applyMeta(metaFor(route))
       const path = pathOf(route)
-      if (path !== null && (window.location.pathname !== path || hasLegacyHash())) window.history.replaceState(null, "", path)
+      if (path !== null && !isCurrentPath(path)) window.history.replaceState(null, "", publicPath(path))
     }
 
     apply()

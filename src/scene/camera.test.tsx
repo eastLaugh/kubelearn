@@ -13,7 +13,7 @@ beforeEach(() => {
 
 /** the stage svg, laid out 1:1 with the world so client pixels are viewBox units */
 function stage() {
-  const svg = screen.getByRole("group", { name: /diagram: cluster/i }) as unknown as SVGSVGElement
+  const svg = screen.getByRole("group", { name: /集群示意图/ }) as unknown as SVGSVGElement
   svg.getBoundingClientRect = () =>
     ({ x: 0, y: 0, top: 0, left: 0, right: WORLD.width, bottom: WORLD.height, width: WORLD.width, height: WORLD.height, toJSON: () => ({}) }) as DOMRect
   return svg
@@ -53,7 +53,7 @@ test("scrolling over the stage takes the camera and zooms it", () => {
   fireEvent.wheel(svg, { deltaY: -240, clientX: 300, clientY: 200 })
   expect(cameraOf().getAttribute("data-manual")).toBe("true")
   expect(cameraOf().style.transform).not.toBe(before)
-  expect(screen.getByRole("button", { name: "Reset view" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "重置视图" })).toBeTruthy()
 })
 
 test("Reset view hands the camera back to the lesson", () => {
@@ -61,7 +61,7 @@ test("Reset view hands the camera back to the lesson", () => {
   const svg = stage()
   const before = cameraOf().style.transform
   fireEvent.wheel(svg, { deltaY: -240, clientX: 300, clientY: 200 })
-  fireEvent.click(screen.getByRole("button", { name: "Reset view" }))
+  fireEvent.click(screen.getByRole("button", { name: "重置视图" }))
   expect(cameraOf().getAttribute("data-manual")).toBe(null)
   expect(cameraOf().style.transform).toBe(before)
 })
@@ -75,7 +75,7 @@ test("dragging pans the stage and leaves clicks on actors alone", () => {
   fireEvent.pointerUp(svg, { pointerId: 1, bubbles: true })
   expect(cameraOf().getAttribute("data-manual")).toBe("true")
   expect(cameraOf().style.transform).not.toBe(before)
-  expect(screen.queryByRole("button", { name: "Reset view" })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "重置视图" })).toBeTruthy()
 })
 
 test("one finger on a touch screen scrolls the page, not the stage", () => {
@@ -87,7 +87,7 @@ test("one finger on a touch screen scrolls the page, not the stage", () => {
   fireEvent.pointerUp(svg, { pointerId: 1, bubbles: true })
   expect(cameraOf().getAttribute("data-manual")).toBe(null)
   expect(cameraOf().style.transform).toBe(before)
-  expect(screen.queryByRole("button", { name: "Reset view" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "重置视图" })).toBeNull()
 })
 
 test("two fingers on a touch screen pan and zoom the stage", () => {
@@ -103,21 +103,21 @@ test("two fingers on a touch screen pan and zoom the stage", () => {
   fireEvent.pointerUp(svg, { pointerId: 2, bubbles: true })
   expect(cameraOf().getAttribute("data-manual")).toBe("true")
   expect(cameraOf().style.transform).not.toBe(before)
-  expect(screen.queryByRole("button", { name: "Reset view" })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "重置视图" })).toBeTruthy()
 })
 
 test("a click without a drag still opens a node", async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole("button", { name: "Look inside node-1" }))
-  expect(screen.getByRole("navigation", { name: "Zoom level" }).textContent).toContain("node-1")
+  await user.click(screen.getByRole("button", { name: "查看 node-1 内部" }))
+  expect(screen.getByRole("navigation", { name: "当前层级" }).textContent).toContain("node-1")
 })
 
 test("drilling into a level takes the camera back from the reader", async () => {
   const user = userEvent.setup()
   render(<App />)
   fireEvent.wheel(stage(), { deltaY: -240, clientX: 300, clientY: 200 })
-  await user.click(screen.getByRole("button", { name: "Look inside node-1" }))
+  await user.click(screen.getByRole("button", { name: "查看 node-1 内部" }))
   expect(cameraOf().getAttribute("data-manual")).toBe(null)
 })
 
@@ -125,11 +125,11 @@ test("the zoom buttons steer the camera too", async () => {
   const user = userEvent.setup()
   render(<App />)
   const before = cameraOf().style.transform
-  await user.click(screen.getByRole("button", { name: "Zoom in" }))
-  await user.click(screen.getByRole("button", { name: "Zoom in" }))
+  await user.click(screen.getByRole("button", { name: "放大" }))
+  await user.click(screen.getByRole("button", { name: "放大" }))
   expect(cameraOf().getAttribute("data-manual")).toBe("true")
   expect(cameraOf().style.transform).not.toBe(before)
-  await user.click(screen.getByRole("button", { name: "Zoom out" }))
-  await user.click(screen.getByRole("button", { name: "Zoom out" }))
-  expect(screen.queryByRole("button", { name: "Reset view" })).toBeTruthy()
+  await user.click(screen.getByRole("button", { name: "缩小" }))
+  await user.click(screen.getByRole("button", { name: "缩小" }))
+  expect(screen.queryByRole("button", { name: "重置视图" })).toBeTruthy()
 })

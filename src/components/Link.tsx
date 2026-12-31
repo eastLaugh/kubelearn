@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes } from "react"
-import { navigate } from "../route"
+import { navigate, publicPath } from "../route"
 
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { to: string }
 
@@ -8,7 +8,7 @@ export function Link({ to, onClick, ...rest }: LinkProps) {
   return (
     <a
       {...rest}
-      href={to}
+      href={publicPath(to)}
       onClick={(e) => {
         onClick?.(e)
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || rest.target) return

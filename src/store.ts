@@ -70,6 +70,7 @@ interface AppState {
   nextStep: () => void
   prevStep: () => void
   stepEvent: () => void
+  replayEvent: () => void
   togglePlay: () => void
   restart: () => void
   showSummary: () => void
@@ -105,6 +106,13 @@ const shown = (lesson: Lesson, step: number) => {
 }
 
 export const currentLesson = (s: Pick<AppState, "lessonId">) => lessonById(s.lessonId) ?? LESSONS[0]
+
+/** The numbered event in the caption, including a packet still on its way. */
+export function currentEvent(s: AppState) {
+  if (s.page !== "lesson" || s.step < 0 || s.intro) return
+  const id = s.flight?.id ?? s.transit?.eventId ?? s.selectedEvent
+  return timeline(currentLesson(s)).events.find((event) => event.id === id)
+}
 
 let flightKey = 0
 
@@ -189,12 +197,22 @@ export const useApp = create<AppState>((set, get) => ({
     set({ mode: "event", intro: false, reading: false })
   },
 
+  replayEvent: () => {
+    const state = get()
+    const event = currentEvent(state)
+    if (!event) return
+    // Restore the diagram just before this event, then let the normal single-event driver land it.
+    set({ ...shown(currentLesson(state), event.step), revealed: event.index, selectedEvent: event.id, mode: "event" })
+  },
+
   togglePlay: () => {
     const lesson = currentLesson(get())
     if (!lesson.steps.length) return
     const { mode, finished, step, revealed } = get()
     if (mode) {
-      set({ mode: null, flight: null, intro: false, reading: false, advancing: false, transit: null })
+      // Pausing a moving packet keeps its caption and replay button on the same event.
+      const selectedEvent = currentEvent(get())?.id ?? null
+      set({ mode: null, flight: null, intro: false, reading: false, advancing: false, transit: null, selectedEvent })
       return
     }
     const end = timeline(lesson).end

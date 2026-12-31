@@ -20,15 +20,15 @@ export function Header() {
 
   return (
     <header className="topbar">
-      <Link className="brand" to={HOME_PATH} aria-label={`${SITE}, home`} aria-current={page === "home" ? "page" : undefined}>
+      <Link className="brand" to={HOME_PATH} aria-label={`${SITE}首页`} aria-current={page === "home" ? "page" : undefined}>
         <IsoArt markup={LOGO} pad={2} className="brand-mark" />
         <span className="wordmark"><span className="k">Kube</span>Learn</span>
       </Link>
       <span className="topbar-sep" aria-hidden="true">/</span>
-      <nav className="crumbs" aria-label="Breadcrumb">
+      <nav className="crumbs" aria-label="面包屑导航">
         <Link className="crumb" to={LIBRARY_PATH} aria-current={page === "library" ? "page" : undefined}>
           <Icon name="grid" />
-          Lessons
+          课程
         </Link>
         {page === "lesson" && (
           <>
@@ -40,16 +40,16 @@ export function Header() {
 
       <div className="tools">
         <Tooltip>
-          <TooltipTrigger render={<a href={REPO_URL} target="_blank" rel="noopener noreferrer" />} className="ibtn ghost" aria-label="Source on GitHub">
+          <TooltipTrigger render={<a href={REPO_URL} target="_blank" rel="noopener noreferrer" />} className="ibtn ghost" aria-label="在 GitHub 上查看源码">
             <Icon name="github" />
           </TooltipTrigger>
-          <TooltipContent className="tip">Source on GitHub</TooltipContent>
+          <TooltipContent className="tip">在 GitHub 上查看源码</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<Button onClick={() => setTheme(other)} />} className="ibtn ghost" aria-label={`Switch to ${other} mode`}>
+          <TooltipTrigger render={<Button onClick={() => setTheme(other)} />} className="ibtn ghost" aria-label={`切换到${other === "light" ? "浅色" : "深色"}模式`}>
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </TooltipTrigger>
-          <TooltipContent className="tip">{other === "light" ? "Light" : "Dark"} mode</TooltipContent>
+          <TooltipContent className="tip">{other === "light" ? "浅色" : "深色"}模式</TooltipContent>
         </Tooltip>
         <ShortcutsDialog />
       </div>

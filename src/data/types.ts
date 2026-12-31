@@ -145,10 +145,12 @@ export interface TimingSpan {
 
 export interface Lesson {
   id: string
+  /** Lessons without a translation retain their original English text. */
+  lang?: "zh-CN" | "en"
   title: string
   subtitle: string
   category: Category
-  /** the search result: a title of up to 48 characters (the site name is added) and a description of 110 to 160 */
+  /** Search result: up to 48 characters for the title and 35–160 (English: 110–160) for the description. */
   seo: { title: string; description: string }
   overview: { body: string; facts: Fact[] }
   /** cluster-level actors this lesson uses, with "cp" for the whole control plane; the overview camera frames them */

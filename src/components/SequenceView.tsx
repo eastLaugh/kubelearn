@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { LAYERS } from "../data/layers"
-import { sentence } from "../data/text"
+import { participant, sentence } from "../data/text"
 import { laneOf, lanesOf, timeline } from "../playback"
 import { useApp, useLesson } from "../store"
 
@@ -9,9 +9,17 @@ const ROW_H = 34
 const STEP_H = 28
 const GUTTER = 58
 
-const clip = (text: string, px: number) => {
-  const max = Math.max(8, Math.floor(px / 6.6))
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+// JetBrains Mono is 6.6px per character at 11px. Chinese characters take a full em.
+function fitLabel(text: string, px: number) {
+  let width = 0
+  for (let i = 0; i < text.length; i++) {
+    const advance = /[\p{Script=Han}，。、（）「」]/u.test(text[i]) ? 11 : 6.6
+    if (width + advance + (i < text.length - 1 ? 6.6 : 0) > px) {
+      return { text: text.slice(0, i) + "…", width: width + 6.6 }
+    }
+    width += advance
+  }
+  return { text, width }
 }
 
 type Row =
@@ -61,18 +69,18 @@ export default function SequenceView() {
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
   }, [shownCount])
 
-  if (!lesson.steps.length) return <p className="placeholder">No events: this lesson isn't written yet.</p>
+  if (!lesson.steps.length) return <p className="placeholder">本课还在编写中，暂无事件。</p>
 
   return (
     <div className="sequence" ref={scroller}>
       <div className="seq-head" style={{ width, gridTemplateColumns: `${GUTTER}px repeat(${lanes.length}, ${LANE_W}px)`, height: HEAD_H }}>
         <span />
         {lanes.map((lane) => (
-          <span key={lane} className="seq-lane" title={lane}>{lane}</span>
+          <span key={lane} className="seq-lane" title={participant(lane)}>{participant(lane)}</span>
         ))}
       </div>
-      {shownCount === 0 && <p className="seq-empty">Press Play or Step to start the sequence.</p>}
-      <svg className="seq-body" width={width} height={height} role="img" aria-label={`Sequence diagram, ${revealed} events`}>
+      {shownCount === 0 && <p className="seq-empty">点击播放或选择步骤，查看事件时序。</p>}
+      <svg className="seq-body" width={width} height={height} role="img" aria-label={`时序图，已显示 ${revealed} 个事件`}>
         <defs>
           <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
@@ -86,7 +94,7 @@ export default function SequenceView() {
             return (
               <g key={`s${row.index}`} className="seq-step">
                 <line x1={0} x2={width} y1={row.y + 4} y2={row.y + 4} />
-                <text x={8} y={row.y + 19}>Step {row.index + 1} · {sentence(row.title)}</text>
+                <text x={8} y={row.y + 19}>第 {row.index + 1} 步 · {sentence(row.title)}</text>
               </g>
             )
           }
@@ -98,9 +106,9 @@ export default function SequenceView() {
           const color = LAYERS[e.layer].color
           const self = x1 === x2
           const leftSide = self && x1 > width * 0.6
-          const span = self ? (leftSide ? x1 - GUTTER - 16 : width - x1 - 40) : Math.max(Math.abs(x2 - x1) - 8, 200)
-          const text = clip(e.info, span)
-          const half = (text.length * 6.6) / 2
+          const span = self ? (leftSide ? x1 - GUTTER - 32 : width - x1 - 40) : Math.max(Math.abs(x2 - x1) - 8, 200)
+          const label = fitLabel(e.info, span)
+          const half = label.width / 2
           const labelX = self ? (leftSide ? x1 - 32 : x1 + 32) : Math.min(Math.max((x1 + x2) / 2, GUTTER + half), width - 4 - half)
           return (
             <g
@@ -111,6 +119,7 @@ export default function SequenceView() {
               style={{ "--c": color } as CSSProperties}
               onClick={() => !pending && selectEvent(e.id)}
             >
+              {label.text !== e.info && <title>{e.info}</title>}
               <rect className="seq-hit" x={0} y={row.y} width={width} height={ROW_H} />
               <text className="seq-time" x={8} y={mid + 4}>{(e.at / 1000).toFixed(3)}s</text>
               {self ? (
@@ -119,7 +128,7 @@ export default function SequenceView() {
                 <line className="seq-arrow" x1={x1} x2={x2 + (x2 > x1 ? -3 : 3)} y1={mid} y2={mid} markerEnd="url(#seq-arrow)" />
               )}
               <text className="seq-label" x={labelX} y={self ? mid + 4 : mid - 6} textAnchor={self ? (leftSide ? "end" : "start") : "middle"}>
-                {text}
+                {label.text}
               </text>
             </g>
           )

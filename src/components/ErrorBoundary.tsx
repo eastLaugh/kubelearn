@@ -33,16 +33,16 @@ class ErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children
     return (
       <div role="alert" style={{ gridColumn: "1 / -1", padding: "28px 22px", display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
-        <b style={{ fontSize: 14 }}>{this.props.label} hit an error</b>
+        <b style={{ fontSize: 14 }}>{this.props.label}出错了</b>
         <p style={{ margin: 0, color: "var(--dim)", fontSize: 13, maxWidth: "48ch", overflowWrap: "anywhere" }}>
           {String(this.state.error.message || this.state.error)}
         </p>
         <div style={{ display: "flex", gap: 8 }}>
           <Button className="btn sm" onClick={this.reset}>
-            Try again
+            重试
           </Button>
           <Button className="btn sm" onClick={() => window.location.reload()}>
-            Reload the page
+            重新加载页面
           </Button>
         </div>
       </div>

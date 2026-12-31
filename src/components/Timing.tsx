@@ -28,7 +28,7 @@ const axisLabel = (ms: number) => (ms === 0 ? "0" : ms >= 1000 ? `${ms / 1000} s
 export default function Timing() {
   const lesson = useLesson()
   const spans = lesson.timing ?? []
-  if (!spans.length) return <p className="empty-row">No timing for this lesson yet.</p>
+  if (!spans.length) return <p className="empty-row">本课暂无耗时数据。</p>
 
   const items: WaterfallData = spans.map((s) => ({ value: s.value, label: s.label, start: s.start, duration: s.duration }))
   const end = niceEnd(spans.reduce((m, s) => Math.max(m, s.start + s.duration), 0))
@@ -37,14 +37,14 @@ export default function Timing() {
   return (
     <div className="timing">
       <p className="timing-note">
-        Most of the time goes to <b>{longest.label.toLowerCase()}</b>: {took(longest.duration)}.
+        <b>{longest.label}</b> 耗时最长，用了 {took(longest.duration)}。
       </p>
       {lesson.timingNote && <p className="timing-note">{lesson.timingNote}</p>}
-      <Waterfall aria-label="Where the time goes" items={items} range={[0, end]} format={axisLabel} className="waterfall">
+      <Waterfall aria-label="各环节耗时" items={items} range={[0, end]} format={axisLabel} className="waterfall">
         <WaterfallHeaderRow className="wf-head">
-          <WaterfallColumnHeader>SPAN</WaterfallColumnHeader>
-          <WaterfallColumnHeader>TOOK</WaterfallColumnHeader>
-          <WaterfallColumnHeader aria-label="Timeline">
+          <WaterfallColumnHeader>环节</WaterfallColumnHeader>
+          <WaterfallColumnHeader>耗时</WaterfallColumnHeader>
+          <WaterfallColumnHeader aria-label="时间轴">
             <WaterfallAxis maxTicks={6} className="wf-axis">
               {({ ticks }) =>
                 ticks.map((tick) => (
