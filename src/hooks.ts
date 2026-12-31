@@ -12,6 +12,7 @@ export function usePlayback() {
   const mode = useApp((s) => s.mode)
   const step = useApp((s) => s.step)
   const revealed = useApp((s) => s.revealed)
+  const flight = useApp((s) => s.flight)
   const speed = useApp((s) => s.speed)
   const intro = useApp((s) => s.intro)
   const reading = useApp((s) => s.reading)
@@ -56,7 +57,11 @@ export function usePlayback() {
     if (revealed < t.end[step]) {
       const event = t.events[revealed]
       const travel = travelTime(event)
-      launch({ id: event.id, duration: travel / speed, key: 0 })
+      // Replaying mid-flight clears the previous packet and its timer, even for the same id.
+      if (flight?.id !== event.id || flight.duration !== travel / speed) {
+        launch({ id: event.id, duration: travel / speed, key: 0 })
+        return
+      }
       return later(land, travel)
     }
 
@@ -91,7 +96,7 @@ export function usePlayback() {
       }, SURFACE_MS)
     }
     return later(advanceStep, STEP_GAP)
-  }, [mode, step, revealed, speed, intro, reading, advancing, transit, pauseAfter, lessonId])
+  }, [mode, step, revealed, flight, speed, intro, reading, advancing, transit, pauseAfter, lessonId])
 }
 
 function toggleFullscreen() {

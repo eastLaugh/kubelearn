@@ -56,7 +56,7 @@ function Summary() {
       <div className="actions">
         <Button className="btn" onClick={togglePlay}>
           <Icon name="replay" size={13} />
-          重新播放
+          重播全课
         </Button>
         {next !== lesson && (
           <Button className="btn primary" onClick={() => openLesson(next.id)}>

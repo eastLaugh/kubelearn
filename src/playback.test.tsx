@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { lessonById } from "./data/lessons"
 import type { Lesson } from "./data/types"
 import { usePlayback } from "./hooks"
-import { createdBy, eventReadTime, packetTime, podsAt, resourcesAt, timeline } from "./playback"
+import { createdBy, eventReadTime, packetTime, podsAt, resourcesAt, timeline, travelTime } from "./playback"
 import { routeLength } from "./scene/world"
 import { useApp } from "./store"
 
@@ -267,6 +267,77 @@ test("Step animates exactly one event, then stops", () => {
   expect(useApp.getState().flight?.id).toBe("e1")
   act(() => vi.advanceTimersByTime(5000))
   expect(useApp.getState()).toMatchObject({ mode: null, revealed: 1, selectedEvent: "e1" })
+})
+
+test("replay rewinds only the current event and stops even with continuous playback enabled", () => {
+  vi.useFakeTimers()
+  const { goToStep, replayEvent, setSpeed, setPauseAfter } = useApp.getState()
+  goToStep(4)
+  setPauseAfter("none")
+  setSpeed(2)
+  render(<Driver />)
+  act(replayEvent)
+  const during = useApp.getState()
+  expect(during).toMatchObject({ step: 4, revealed: 12, flight: { id: "e13" }, landed: null })
+  expect(resourcesAt(lesson, 4, during.revealed)["web-rs"].sub).toContain("尚未调度")
+  run(60_000)
+  const after = useApp.getState()
+  expect(after).toMatchObject({ step: 4, revealed: 13, landed: "e13", mode: null, speed: 2, pauseAfter: "none" })
+  expect(resourcesAt(lesson, 4, after.revealed)["web-rs"].sub).toContain("node-2")
+})
+
+test("replaying during a reading pause cancels automatic playback and keeps the same caption", () => {
+  vi.useFakeTimers()
+  const { togglePlay, next, replayEvent, setPauseAfter } = useApp.getState()
+  setPauseAfter("none")
+  render(<Driver />)
+  act(togglePlay)
+  act(next)
+  run(1150)
+  expect(useApp.getState()).toMatchObject({ reading: true, selectedEvent: "e1" })
+  act(replayEvent)
+  expect(useApp.getState()).toMatchObject({ reading: false, flight: { id: "e1" } })
+  run(60_000)
+  expect(useApp.getState()).toMatchObject({ mode: null, step: 0, revealed: 1, selectedEvent: "e1" })
+})
+
+test("replaying again in flight restarts the same packet and cancels its old timer", () => {
+  vi.useFakeTimers()
+  const { togglePlay, next, replayEvent } = useApp.getState()
+  render(<Driver />)
+  act(togglePlay)
+  act(next)
+  act(replayEvent)
+  const first = useApp.getState().flight!
+  expect(first.id).toBe("e1")
+  const duration = travelTime(lesson.steps[0].events[0])
+  act(() => vi.advanceTimersByTime(duration - 100))
+  act(replayEvent)
+  expect(useApp.getState().flight?.key).not.toBe(first.key)
+  act(() => vi.advanceTimersByTime(100))
+  expect(useApp.getState()).toMatchObject({ revealed: 0, flight: { id: "e1" } })
+  act(() => vi.advanceTimersByTime(duration - 100))
+  expect(useApp.getState()).toMatchObject({ revealed: 1, landed: "e1", mode: null })
+  act(togglePlay)
+  expect(useApp.getState().flight?.id).toBe("e2")
+  act(togglePlay)
+  act(replayEvent)
+  expect(useApp.getState().flight?.id).toBe("e2")
+  run(60_000)
+  expect(useApp.getState()).toMatchObject({ revealed: 2, landed: "e2", step: 0, mode: null })
+})
+
+test("replay follows the caption into a node and cancels the old camera transition", () => {
+  vi.useFakeTimers()
+  const { goToStep, togglePlay, replayEvent } = useApp.getState()
+  goToStep(4)
+  render(<Driver />)
+  act(togglePlay)
+  expect(useApp.getState().transit?.eventId).toBe("e14")
+  act(replayEvent)
+  expect(useApp.getState()).toMatchObject({ step: 5, transit: null, advancing: false, flight: { id: "e14" } })
+  run(60_000)
+  expect(useApp.getState()).toMatchObject({ step: 5, revealed: 14, mode: null })
 })
 
 test("speed changes how long each event takes", () => {

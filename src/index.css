@@ -136,7 +136,18 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
 .transport .ibtn:hover:not([data-disabled]) { border-color: transparent; background: var(--raised); color: var(--text); }
 .transport .ibtn[data-fast] { width: auto; padding: 0 9px; color: var(--accent-text); }
 .speed-tag { font-family: var(--mono); font-size: 11px; font-weight: 600; }
-.play { min-width: 142px; height: 36px; border-radius: 9px; }
+.play, .replay-event { height: 36px; border-radius: 9px; }
+.play { min-width: 142px; }
+.replay-event { width: 116px; padding: 0 6px; gap: 5px; font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) {
+  .play { min-width: 110px; padding: 0 8px; }
+}
+@media (max-width: 360px) {
+  .transport { padding: 4px; gap: 2px; }
+  .transport .ibtn[data-fast] { padding: 0 4px; }
+  .play { min-width: 104px; padding: 0 6px; }
+  .replay-event { width: 102px; padding: 0 4px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .play[data-attention] { animation: attention 2.4s ease-in-out infinite; }
 }
@@ -640,6 +651,7 @@ kbd, .kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border: 1px solid
   .flowbody[data-decoder] .tablewrap { border-right: 0; border-bottom: 1px solid var(--line); }
   .flow-panel { height: auto; max-height: 70vh; }
   .caption { width: calc(100% - 24px); bottom: 64px; font-size: 13px; }
+  .transport { bottom: 10px; }
   .zoom-ui { display: none; }
 }
 @media (max-width: 800px) {

@@ -13,7 +13,7 @@ import { createdBy, joinsIn, packetTime, podsAt, resourcesAt, timeline } from ".
 import { useExploreCamera } from "../scene/camera"
 import { carryTime, DEPTH, opensIn } from "../scene/transition"
 import { actorById, actorsAt, CABLES, expand, floorCorners, floorFor, floorMatrix, frame, groundRoute, GROUPS, JOINTS, LEVEL_NAME, levelPath, NODES, ownRoute, RESOURCE_LINKS, screenRoute, toScreen, workloadNodes, WORLD, type Actor, type Box, type Cable, type Floor as FloorShape, type Group } from "../scene/world"
-import { useApp, useLesson, type Flight, type StageView } from "../store"
+import { currentEvent, useApp, useLesson, type Flight, type StageView } from "../store"
 import { participant, sentence } from "../data/text"
 import { Icon } from "./Icon"
 import { Transport } from "./Transport"
@@ -509,12 +509,10 @@ function Narration({ hover }: { hover: Described | null }) {
   const step = useApp((s) => s.step)
   const intro = useApp((s) => s.intro)
   const flight = useApp((s) => s.flight)
-  const selected = useApp((s) => s.selectedEvent)
+  const event = useApp(currentEvent)
   const finished = useApp((s) => s.finished)
   const transit = useApp((s) => s.transit)
   const next = useApp((s) => s.next)
-  const { events } = timeline(lesson)
-  const event = events.find((e) => e.id === (flight?.id ?? transit?.eventId ?? selected))
 
   let body: ReactNode = null
   let key = "none"
@@ -535,7 +533,7 @@ function Narration({ hover }: { hover: Described | null }) {
         <span><strong>{sentence(s.title)}</strong></span>
       </>
     )
-  } else if (event && step >= 0) {
+  } else if (event) {
     key = `event-${event.id}`
     body = (
       <>

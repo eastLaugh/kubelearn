@@ -45,6 +45,25 @@ test("the events drawer starts closed and E opens it", async () => {
   expect(toggle.getAttribute("aria-expanded")).toBe("true")
 })
 
+test("the replay button follows the numbered caption, including a selection from an earlier step", async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  const replay = screen.getByRole("button", { name: "重播事件" })
+  await user.click(replay)
+  expect(useApp.getState()).toMatchObject({ mode: null, step: -1 })
+  act(() => useApp.getState().goToStep(4))
+  expect(replay.textContent).toBe("重播事件 13")
+  await user.click(screen.getByRole("button", { name: /^事件/ }))
+  const events = screen.getByRole("listbox", { name: "事件" })
+  await user.click(within(events).getAllByRole("option")[1])
+  expect(replay.textContent).toBe("重播事件 2")
+  await user.click(replay)
+  expect(useApp.getState()).toMatchObject({ mode: "event", flight: { id: "e2" }, revealed: 1 })
+  expect(window.location.pathname).toBe("/deploy-an-app/1")
+  await user.click(screen.getByRole("button", { name: "暂停" }))
+  expect(replay.textContent).toBe("重播事件 2")
+})
+
 test("a link to a step opens that step", () => {
   window.history.replaceState(null, "", "/request-finds-pod/6")
   render(<App />)
